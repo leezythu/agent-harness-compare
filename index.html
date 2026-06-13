@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Harness 横向对比 — Claude Code · OpenClaw · Hermes · OpenCode</title>
+  <meta name="description" content="把四个主流 Agent Harness（Claude Code、OpenClaw、Hermes、OpenCode）放在同一张表里，从架构、模型、上下文、记忆、扩展、编排到容错，逐维度对比，并给出选型建议。" />
+  <meta property="og:title" content="Agent Harness 横向对比" />
+  <meta property="og:description" content="Claude Code · OpenClaw · Hermes · OpenCode，16 个维度横向对比 + 选型决策。" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <button id="menu-toggle" class="menu-toggle" aria-label="Toggle menu">☰</button>
+  <div id="scrim" class="scrim"></div>
+
+  <div class="progress-bar"><div id="progress-fill" class="progress-bar-fill"></div></div>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <div class="brand-title" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+          <span class="brand-mark">▦</span> Harness 对比
+        </div>
+        <div class="brand-sub">claude code · openclaw · hermes · opencode</div>
+      </div>
+      <nav id="nav"></nav>
+    </aside>
+
+    <main class="content">
+      <div id="content-inner" class="content-inner"></div>
+    </main>
+  </div>
+
+  <script src="data/harnesses.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

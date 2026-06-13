@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Harness 横向对比 — Claude Code · OpenClaw · Hermes · OpenCode</title>
+  <meta name="description" content="把四个主流 Agent Harness（Claude Code、OpenClaw、Hermes、OpenCode）放在同一张表里逐维度对比，并给出选型建议。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzBjMGQxMCIvPgogIDxyZWN0IHg9IjYiIHk9IjYiIHdpZHRoPSI5IiBoZWlnaHQ9IjkiIHJ4PSIyIiBmaWxsPSIjZmZhNjU3Ii8+CiAgPHJlY3QgeD0iMTciIHk9IjYiIHdpZHRoPSI5IiBoZWlnaHQ9IjkiIHJ4PSIyIiBmaWxsPSIjZmY3YjcyIi8+CiAgPHJlY3QgeD0iNiIgeT0iMTciIHdpZHRoPSI5IiBoZWlnaHQ9IjkiIHJ4PSIyIiBmaWxsPSIjRkZENzAwIi8+CiAgPHJlY3QgeD0iMTciIHk9IjE3IiB3aWR0aD0iOSIgaGVpZ2h0PSI5IiByeD0iMiIgZmlsbD0iIzc5YzBmZiIvPgo8L3N2Zz4K" />
+  <style>
+/* ============================================================
+   Agent Harness 横向对比 — 站点样式
+   暗色 / 终端味，复用 Hermes 拆解站的设计 token。
+   每个选手有自己的 accent 色：
+     Claude Code → orange · OpenClaw → red · Hermes → gold · OpenCode → blue
+   ============================================================ */
+
+:root {
+  --gold: #FFD700;
+  --gold-dim: #c9a227;
+  --bg: #0c0d10;
+  --bg-elev: #141519;
+  --bg-elev-2: #1b1d23;
+  --bg-code: #0f1014;
+  --border: #26282f;
+  --border-soft: #1d1f25;
+  --text: #e6e7ea;
+  --text-dim: #a3a6ad;
+  --text-faint: #6b6e76;
+  --green: #7ee787;
+  --blue: #79c0ff;
+  --purple: #d2a8ff;
+  --orange: #ffa657;
+  --red: #ff7b72;
+  --pink: #ff9bce;
+  --mono: 'SF Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --sidebar-w: 290px;
+  --maxw: 1000px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- per-harness accent ---------- */
+.h-claude-code { --accent: var(--orange); }
+.h-openclaw    { --accent: var(--red); }
+.h-hermes      { --accent: var(--gold); }
+.h-opencode    { --accent: var(--blue); }
+
+/* ---------- Layout ---------- */
+.layout { display: flex; min-height: 100vh; }
+.sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  overflow-y: auto;
+  padding: 22px 0 60px;
+  z-index: 50;
+}
+.content { margin-left: var(--sidebar-w); flex: 1; min-width: 0; }
+.content-inner { max-width: var(--maxw); margin: 0 auto; padding: 52px 48px 140px; }
+
+/* ---------- Sidebar brand ---------- */
+.brand { padding: 0 22px 18px; border-bottom: 1px solid var(--border-soft); margin-bottom: 12px; }
+.brand-title {
+  font-size: 18px; font-weight: 700; letter-spacing: -0.01em;
+  display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text);
+}
+.brand-mark { color: var(--gold); font-size: 20px; }
+.brand-sub { font-size: 11.5px; color: var(--text-faint); margin-top: 4px; font-family: var(--mono); }
+
+/* ---------- Sidebar nav ---------- */
+.nav-section-label {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--text-faint); padding: 15px 22px 6px; font-weight: 600;
+}
+.nav-list { list-style: none; }
+.nav-item {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 6px 22px; cursor: pointer; color: var(--text-dim);
+  font-size: 13.5px; border-left: 2px solid transparent;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.nav-item:hover { background: var(--bg-elev-2); color: var(--text); }
+.nav-item.active { color: var(--gold); border-left-color: var(--gold); background: var(--bg-elev-2); }
+.nav-num { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); min-width: 20px; flex-shrink: 0; }
+.nav-item.active .nav-num { color: var(--gold-dim); }
+.nav-title { line-height: 1.35; }
+.nav-item.lead { font-weight: 600; color: var(--text); }
+
+/* ---------- Reading progress bar ---------- */
+.progress-bar { position: fixed; top: 0; left: var(--sidebar-w); right: 0; height: 3px; background: transparent; z-index: 100; }
+.progress-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); transition: width .1s linear; }
+
+/* ---------- Typography ---------- */
+h1, h2, h3 { line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.content-inner h2 { font-size: 26px; margin: 12px 0 6px; }
+.content-inner h3 { font-size: 18px; margin: 0 0 8px; color: var(--text); }
+p { margin: 12px 0; color: var(--text); }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { color: #fff; font-weight: 650; }
+code {
+  font-family: var(--mono); font-size: 0.85em; background: var(--bg-elev-2);
+  padding: 1px 5px; border-radius: 4px; color: var(--gold); border: 1px solid var(--border-soft);
+}
+
+/* ---------- Hero ---------- */
+.hero { padding: 12px 0 8px; }
+.hero h1 { font-size: 40px; line-height: 1.1; margin-bottom: 16px; letter-spacing: -0.02em; }
+.hero h1 .g { color: var(--gold); }
+.hero-lede { font-size: 18px; color: var(--text-dim); max-width: 760px; line-height: 1.6; }
+.hero-meta {
+  font-family: var(--mono); font-size: 12.5px; color: var(--text-faint);
+  margin-top: 20px; display: flex; gap: 16px; flex-wrap: wrap;
+}
+.hero-meta span { display: flex; align-items: center; gap: 6px; }
+.hero-meta a { color: var(--text-dim); }
+
+/* ---------- Legend chips (the four players) ---------- */
+.legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 30px 0 8px; }
+.legend-chip {
+  border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: 9px; background: var(--bg-elev); padding: 13px 15px; cursor: pointer;
+  transition: border-color .12s, transform .12s;
+}
+.legend-chip:hover { transform: translateY(-2px); border-color: var(--accent); }
+.legend-chip .lc-name { font-weight: 700; font-size: 15px; color: var(--accent); }
+.legend-chip .lc-vendor { font-family: var(--mono); font-size: 11px; color: var(--text-faint); margin-top: 2px; }
+.legend-chip .lc-tag { font-size: 12.5px; color: var(--text-dim); margin-top: 7px; line-height: 1.4; }
+
+/* ---------- Sections ---------- */
+.section { padding-top: 46px; scroll-margin-top: 18px; }
+.section-eyebrow {
+  font-family: var(--mono); font-size: 12.5px; color: var(--gold-dim);
+  letter-spacing: 0.04em; margin-bottom: 8px; text-transform: uppercase;
+}
+.section-lede { font-size: 15.5px; color: var(--text-dim); max-width: 760px; margin: 4px 0 18px; }
+
+/* ---------- Comparison matrix ---------- */
+.matrix-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elev); }
+table.matrix { border-collapse: collapse; width: 100%; min-width: 880px; table-layout: fixed; }
+table.matrix col.dim { width: 168px; }
+table.matrix th, table.matrix td {
+  text-align: left; vertical-align: top; padding: 12px 14px;
+  border-bottom: 1px solid var(--border-soft); border-right: 1px solid var(--border-soft);
+  font-size: 13px; line-height: 1.5;
+}
+table.matrix th:last-child, table.matrix td:last-child { border-right: none; }
+table.matrix thead th {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--bg-elev-2); color: var(--text);
+  font-size: 14px; padding-top: 14px; padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+table.matrix thead th.harness-col { border-bottom: 3px solid var(--accent); }
+table.matrix thead th .hc-name { color: var(--accent); font-weight: 700; }
+table.matrix thead th .hc-vendor { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); font-weight: 400; margin-top: 2px; }
+table.matrix thead th.corner { background: var(--bg-elev-2); color: var(--text-faint); font-family: var(--mono); font-size: 11px; font-weight: 500; }
+table.matrix tr.cat-row td {
+  background: rgba(255,215,0,0.045); color: var(--gold);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 7px 14px; font-weight: 600; border-bottom: 1px solid var(--border);
+}
+table.matrix td.dim-name { color: var(--text); font-weight: 600; cursor: pointer; background: var(--bg-elev); }
+table.matrix td.dim-name:hover { color: var(--gold); }
+table.matrix td.dim-name::after { content: " →"; color: var(--text-faint); font-weight: 400; }
+table.matrix td.cell { color: var(--text-dim); }
+table.matrix tr:hover td.cell, table.matrix tr:hover td.dim-name { background: var(--bg-elev-2); }
+table.matrix tbody tr:last-child td { border-bottom: none; }
+
+/* ---------- Per-dimension deep dive ---------- */
+.dim-cat-label {
+  font-family: var(--mono); font-size: 12px; color: var(--gold-dim);
+  letter-spacing: 0.08em; text-transform: uppercase; margin: 40px 0 4px; font-weight: 600;
+}
+.dim-block { padding-top: 26px; scroll-margin-top: 18px; }
+.dim-block .dim-summary { font-size: 14.5px; color: var(--text-dim); margin: 2px 0 14px; line-height: 1.55; }
+.dim-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.dim-card {
+  border: 1px solid var(--border); border-top: 3px solid var(--accent);
+  border-radius: 9px; background: var(--bg-elev); padding: 13px 15px;
+}
+.dim-card .dc-name { font-weight: 700; font-size: 13.5px; color: var(--accent); margin-bottom: 5px; }
+.dim-card .dc-body { font-size: 13.5px; color: var(--text-dim); line-height: 1.55; }
+
+/* ---------- Profile cards ---------- */
+.profiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 8px; }
+.profile-card {
+  border: 1px solid var(--border); border-top: 4px solid var(--accent);
+  border-radius: 12px; background: var(--bg-elev); padding: 20px 22px; display: flex; flex-direction: column;
+}
+.profile-card .pc-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.profile-card .pc-name { font-size: 20px; font-weight: 800; color: var(--accent); letter-spacing: -0.01em; }
+.profile-card .pc-vendor { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
+.profile-card .pc-tag { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+.profile-card .pc-one { font-size: 14px; color: var(--text); margin: 12px 0 14px; line-height: 1.55; }
+.pc-list-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-faint); margin: 8px 0 4px; font-weight: 600; }
+.pc-list { list-style: none; margin: 0 0 6px; }
+.pc-list li { position: relative; padding: 4px 0 4px 22px; font-size: 13.5px; color: var(--text-dim); line-height: 1.5; }
+.pc-list.good li::before { content: "✓"; position: absolute; left: 2px; top: 4px; color: var(--green); font-weight: 700; }
+.pc-list.bad li::before { content: "✕"; position: absolute; left: 2px; top: 4px; color: var(--red); font-weight: 700; }
+.profile-card .pc-best {
+  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-soft);
+  font-size: 13px; color: var(--text-dim);
+}
+.profile-card .pc-best b { color: var(--accent); }
+
+/* ---------- Decision guide ---------- */
+.decision { display: flex; flex-direction: column; gap: 10px; }
+.decision-row {
+  display: grid; grid-template-columns: 1fr auto 1.3fr; align-items: center; gap: 16px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); padding: 14px 18px;
+}
+.decision-row .dr-want { font-size: 14.5px; color: var(--text); font-weight: 600; }
+.decision-row .dr-pick {
+  font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--accent);
+  border: 1px solid var(--accent); border-radius: 20px; padding: 4px 14px; white-space: nowrap; cursor: pointer;
+}
+.decision-row .dr-why { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+
+/* ---------- Callout / footer note ---------- */
+.callout {
+  margin: 28px 0 0; padding: 16px 20px; border-radius: 10px;
+  background: rgba(255,215,0,0.05); border: 1px solid var(--gold-dim); border-left: 4px solid var(--gold);
+}
+.callout .callout-title { color: var(--gold); font-weight: 700; font-size: 14px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.callout p { margin: 6px 0; color: var(--text-dim); font-size: 14px; }
+
+.site-foot {
+  margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--border);
+  font-size: 13px; color: var(--text-faint); line-height: 1.7;
+}
+.site-foot a { color: var(--text-dim); }
+
+/* ---------- Mobile ---------- */
+.menu-toggle {
+  display: none; position: fixed; top: 14px; left: 14px; z-index: 120;
+  background: var(--bg-elev-2); border: 1px solid var(--border); color: var(--gold);
+  width: 42px; height: 42px; border-radius: 8px; font-size: 20px; cursor: pointer;
+}
+.scrim { display: none; }
+
+@media (max-width: 1040px) {
+  .menu-toggle { display: block; }
+  .sidebar { transform: translateX(-100%); transition: transform .2s; box-shadow: 0 0 40px rgba(0,0,0,.5); }
+  .sidebar.open { transform: translateX(0); }
+  .content { margin-left: 0; }
+  .progress-bar { left: 0; }
+  .content-inner { padding: 66px 20px 110px; }
+  .legend { grid-template-columns: 1fr 1fr; }
+  .hero h1 { font-size: 30px; }
+}
+@media (max-width: 620px) {
+  .legend { grid-template-columns: 1fr; }
+  .profiles { grid-template-columns: 1fr; }
+  .dim-grid { grid-template-columns: 1fr; }
+  .decision-row { grid-template-columns: 1fr; gap: 8px; }
+  .decision-row .dr-pick { justify-self: start; }
+}
+
+/* ---------- misc ---------- */
+.fade-in { animation: fade .25s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: #3a3d45; }
+
+  </style>
+</head>
+<body>
+  <button id="menu-toggle" class="menu-toggle" aria-label="Toggle menu">☰</button>
+  <div id="scrim" class="scrim"></div>
+
+  <div class="progress-bar"><div id="progress-fill" class="progress-bar-fill"></div></div>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <div class="brand-title" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+          <span class="brand-mark">▦</span> Harness 对比
+        </div>
+        <div class="brand-sub">claude code · openclaw · hermes · opencode</div>
+      </div>
+      <nav id="nav"></nav>
+    </aside>
+
+    <main class="content">
+      <div id="content-inner" class="content-inner"></div>
+    </main>
+  </div>
+
+  <script>
+/* ============================================================
+   Agent Harness 横向对比 — 数据层
+   window.HARNESSES   四个选手的画像
+   window.CATEGORIES  维度分组（决定侧栏与正文分节顺序）
+   window.DIMENSIONS  逐维度对比（矩阵的每一行 + 深挖卡片）
+   window.DECISION    "如何选型" 决策表
+   一切纯数据，渲染逻辑见 js/app.js
+   ============================================================ */
+
+window.HARNESSES = [
+  {
+    id: "claude-code",
+    name: "Claude Code",
+    vendor: "Anthropic · 闭源",
+    accent: "orange",
+    tagline: "官方、打磨度最高的编码 agent",
+    oneLiner:
+      "Anthropic 官方的编码 agent（CLI/TUI）——模型质量与工具编排打磨度最高，代价是闭源、深度绑定 Anthropic 生态。",
+    strengths: [
+      "模型质量与原生 `tool_use` 编排一流",
+      "细粒度权限（allow/ask/deny）+ 多权限模式（plan/acceptEdits/bypass）",
+      "subagents + **Agent Teams** + worktree 并行 + Agent View 看板",
+      "成熟生态：8 类 hooks、MCP、插件、`/compact`、`/rewind` 检查点",
+    ],
+    weaknesses: [
+      "闭源，核心 prompt 与逻辑不可改",
+      "主要绑定 Anthropic 模型，按用量计费",
+      "无法自托管核心，企业可控性弱于开源方案",
+    ],
+    bestFor: "想要最强、最省心的编码体验 + 官方支持 + 深度 IDE/CLI 集成。",
+  },
+  {
+    id: "openclaw",
+    name: "OpenClaw",
+    vendor: "Hermes 前身",
+    accent: "red",
+    tagline: "多端个人助理 agent 的上一代",
+    oneLiner:
+      "Hermes 的前身：一个以 IM 为主的多端个人助理 agent，靠在源头截断大工具输出来保持上下文精简。",
+    strengths: [
+      "多端 IM gateway + TTS，偏「贴身助理」形态",
+      "`SOUL.md` / `MEMORY.md` / `USER.md` 记忆雏形",
+      "源头截断省上下文，整段摘要几乎不触发",
+    ],
+    weaknesses: [
+      "私有/小众，公开资料少",
+      "以单 agent 为主，编排能力弱",
+      "设计与能力已被后继 Hermes 取代（见 `hermes claw migrate`）",
+    ],
+    bestFor: "理解这代个人 agent 的形态，以及 Hermes 的演化起点与取舍。",
+  },
+  {
+    id: "hermes",
+    name: "Hermes",
+    vendor: "可自托管",
+    accent: "gold",
+    tagline: "缓存信条 + 窄腰的生产级 harness",
+    oneLiner:
+      "单 ReAct 循环 +「窄腰」+「prompt 缓存神圣不可侵犯」的生产级、可自托管、provider 无关的 agent harness。",
+    strengths: [
+      "**provider 无关**：多 transport + fallback + 凭据轮换",
+      "缓存驱动的成本控制；阈值（50%/64K）摘要压缩",
+      "cron/kanban 跑持久长任务；技能 curator 自我改进",
+      "多平台 gateway（CLI/IM/协作软件），可长期常驻",
+    ],
+    weaknesses: [
+      "单循环而非多智能体编排框架",
+      "自托管运维有门槛",
+      "`delegate_task` 委派会阻塞父轮",
+    ],
+    bestFor: "想自托管、可移植、长期运行 + 自我改进的「私人 agent」。",
+  },
+  {
+    id: "opencode",
+    name: "OpenCode",
+    vendor: "sst · 开源 MIT",
+    accent: "blue",
+    tagline: "开源 client-server 的终端编码 agent",
+    oneLiner:
+      "开源（Bun/TS）、client-server、provider 无关的终端编码 agent，配套 TUI/桌面/IDE/SDK 客户端生态。",
+    strengths: [
+      "**完全开源（MIT，~131k★）**，一切皆 markdown，可深度定制",
+      "Vercel AI SDK v5 → **75+ provider**",
+      "客户端生态：TUI/桌面(Tauri)/VS Code/Web/SDK/HTTP API",
+      "LSP 原生集成 + 一等 MCP 客户端 + 服务端会话持久",
+    ],
+    weaknesses: [
+      "无内建长期记忆，靠 `AGENTS.md` 规则",
+      "自动压缩偏被动（约 90% 才触发）",
+      "需自己运维 server 与客户端",
+    ],
+    bestFor: "想要开源可定制 + 多 provider + 终端优先 + 客户端/SDK 生态。",
+  },
+];
+
+window.CATEGORIES = [
+  { id: "positioning", label: "定位与基础", dims: ["form", "license", "runtime"] },
+  { id: "architecture", label: "架构与模型", dims: ["topology", "loop", "provider"] },
+  { id: "context", label: "上下文与记忆", dims: ["compaction", "cache", "memory"] },
+  { id: "extensibility", label: "扩展与权限", dims: ["permissions", "skills", "mcp"] },
+  { id: "orchestration", label: "编排 · 接口 · 韧性", dims: ["subagents", "interfaces", "sessions", "resilience"] },
+];
+
+window.DIMENSIONS = [
+  {
+    id: "form",
+    cat: "positioning",
+    title: "定位与形态",
+    summary: "这套 harness 是为什么场景设计的、以什么形态运行。",
+    cells: {
+      "claude-code": "面向**编码**的官方 CLI/TUI；终端为主，另有 print/CI、IDE 集成与手机/网页远控。",
+      "openclaw": "通用**个人助理** agent + 多端 gateway（IM 为主），也能写代码。",
+      "hermes": "通用个人/编码 agent **harness** + 多平台 gateway，单循环为核心。",
+      "opencode": "面向**编码**的开源 agent，终端优先，另配桌面/IDE/SDK 客户端。",
+    },
+  },
+  {
+    id: "license",
+    cat: "positioning",
+    title: "开源与可获取性",
+    summary: "能不能拿到源码、怎么安装、是否锁定厂商账号。",
+    cells: {
+      "claude-code": "**闭源**；`npm i -g @anthropic-ai/claude-code`，需 Anthropic 账号或 API Key。",
+      "openclaw": "Hermes 前身，私有/小众分发，配置位于 `~/.openclaw`。",
+      "hermes": "可自托管的成品（git/pip 部署），多平台运行。",
+      "opencode": "**完全开源（MIT）**，`sst/opencode`，约 131k★，npm/Homebrew 安装。",
+    },
+  },
+  {
+    id: "runtime",
+    cat: "positioning",
+    title: "实现语言 / 运行时",
+    summary: "底层用什么语言与运行时实现，影响可读性与可改性。",
+    cells: {
+      "claude-code": "TypeScript / Node（打包后分发）。",
+      "openclaw": "Python（与 Hermes 同源）。",
+      "hermes": "Python。",
+      "opencode": "TypeScript / **Bun**（Turborepo monorepo，原生 SQLite）。",
+    },
+  },
+  {
+    id: "topology",
+    cat: "architecture",
+    title: "架构拓扑",
+    summary: "进程是怎么组织的——单进程 CLI、常驻 gateway，还是 client-server。",
+    cells: {
+      "claude-code": "单进程 CLI/TUI（含 print 模式）；可起 remote-control 服务做远控。",
+      "openclaw": "常驻 gateway + agent 循环，多平台适配。",
+      "hermes": "单同步 ReAct 循环 + 「窄腰」；可作 gateway 常驻。",
+      "opencode": "**client-server**：Hono HTTP + SSE 事件总线，多客户端共享一个后端。",
+    },
+  },
+  {
+    id: "loop",
+    cat: "architecture",
+    title: "Agent loop & 工具调用",
+    summary: "主循环如何推进、用什么机制让模型调用工具。",
+    cells: {
+      "claude-code": "多轮 `tool_use` 循环（Anthropic 原生）；plan/auto 模式。",
+      "openclaw": "ReAct 循环；seed 模型用 **XML special-token** 表达 function call。",
+      "hermes": "同步 ReAct，`ProviderTransport` 统一各家 fc 协议；迭代预算 + 可中断。",
+      "opencode": "`SessionPrompt.loop` 状态机 + Vercel AI SDK v5 流式工具循环。",
+    },
+  },
+  {
+    id: "provider",
+    cat: "architecture",
+    title: "模型 / Provider 支持",
+    summary: "能接哪些模型厂商、是否锁定单一 provider。",
+    cells: {
+      "claude-code": "主要 **Anthropic**（sonnet/opus/haiku）；可指向兼容代理。",
+      "openclaw": "OpenRouter / OpenAI / Anthropic（迁移文档可见多 key）。",
+      "hermes": "**provider 无关**，多 transport（Anthropic/OpenAI/Gemini/Bedrock/Codex）+ fallback。",
+      "opencode": "**provider 无关**，Vercel AI SDK v5，**75+ provider**。",
+    },
+  },
+  {
+    id: "compaction",
+    cat: "context",
+    title: "上下文管理 / 压缩",
+    summary: "对话变长后怎么压：什么时候压、压哪一段、用不用模型摘要。",
+    cells: {
+      "claude-code": "自动 compaction + 手动 `/compact [focus]`；>70% 提示质量下降。",
+      "openclaw": "**源头截断**单条大工具输出，历史只增不减，几乎不整段摘要。",
+      "hermes": "真实 token 越 **50% / 64K** 触发中段摘要（辅助模型）+ 防抖动退避。",
+      "opencode": "隐藏 compaction agent，约 **90%** 上下文时自动摘要会话。",
+    },
+  },
+  {
+    id: "cache",
+    cat: "context",
+    title: "prompt 缓存策略",
+    summary: "是否把 prompt 前缀缓存当成一等约束来省钱省延迟。",
+    cells: {
+      "claude-code": "缓存感知（含 cache-break 检测），按会话维持前缀。",
+      "openclaw": "未作为一等约束。",
+      "hermes": "**缓存神圣不可侵犯**——系统提示每会话只建一次，压缩是唯一允许的失效点。",
+      "opencode": "依赖 provider / AI SDK 的缓存；`ProviderTransform` 归一化消息。",
+    },
+  },
+  {
+    id: "memory",
+    cat: "context",
+    title: "记忆 / 跨会话",
+    summary: "跨会话记住项目与用户偏好的机制。",
+    cells: {
+      "claude-code": "`CLAUDE.md`（多层）+ 自动项目记忆（`~/.claude/projects`）+ 团队记忆同步。",
+      "openclaw": "`SOUL.md` / `MEMORY.md` / `USER.md`，由 agent 自整理。",
+      "hermes": "`MEMORY.md`/`USER.md` 注入系统提示易变层；外部 provider 改注入用户消息以保缓存。",
+      "opencode": "`AGENTS.md`（兼读 `CLAUDE.md`）项目/全局规则；会话级 summary，**无内建长期记忆**。",
+    },
+  },
+  {
+    id: "permissions",
+    cat: "extensibility",
+    title: "工具与权限",
+    summary: "工具集怎么暴露、危险操作怎么把关。",
+    cells: {
+      "claude-code": "细粒度 allow/ask/deny + 权限模式（plan/acceptEdits/bypass）。",
+      "openclaw": "exec 审批 + 命令 allowlist（`exec_approval_patterns.yaml`）。",
+      "hermes": "工具 registry/toolsets 组成「窄腰」 + 审批；工具统一返回 JSON 字符串契约。",
+      "opencode": "按 agent 配 permission（edit/bash…）；`plan` agent 只读。",
+    },
+  },
+  {
+    id: "skills",
+    cat: "extensibility",
+    title: "技能 / 命令 / 扩展",
+    summary: "怎么把可复用的流程沉淀成技能、命令或插件。",
+    cells: {
+      "claude-code": "slash 命令 + 技能（`.claude/skills`）+ 自定义命令 + 插件 + **8 类 hooks**。",
+      "openclaw": "`skills/` 目录（可迁移进 Hermes 的 openclaw-imports）。",
+      "hermes": "`SKILL.md` 注入用户消息 + 后台 review fork 写技能 + **curator 自动归档**。",
+      "opencode": "**一切皆 markdown**（自定义 agents/commands）；远程配置 `.well-known/opencode`。",
+    },
+  },
+  {
+    id: "mcp",
+    cat: "extensibility",
+    title: "MCP / 外部工具接入",
+    summary: "接入外部工具/服务（数据库、API、浏览器）的方式。",
+    cells: {
+      "claude-code": "一等 **MCP**（stdio/http/sse），按 scope 配置；`@资源` 引用。",
+      "openclaw": "经 skills/工具接入（不强调 MCP）。",
+      "hermes": "MCP + 插件，遵循**窄腰阶梯**（扩展码 > CLI+技能 > 服务门控 > 插件 > MCP > 核心）。",
+      "opencode": "一等 **MCP 客户端**，带连接状态 UI。",
+    },
+  },
+  {
+    id: "subagents",
+    cat: "orchestration",
+    title: "子代理 / 并发 / 多代理",
+    summary: "能不能派生子 agent、并行跑多个任务、做多智能体编排。",
+    cells: {
+      "claude-code": "subagents + **Agent Teams**（in-process/tmux）+ Agent View 看板 + worktree 并行。",
+      "openclaw": "以单 agent 为主。",
+      "hermes": "`delegate_task` 派子 agent（**阻塞父轮**）+ cron/kanban 跑持久长任务。",
+      "opencode": "主/子 agent（build/plan）；子 agent 独立**子 session + 独立上下文窗口**，支持后台 subagent。",
+    },
+  },
+  {
+    id: "interfaces",
+    cat: "orchestration",
+    title: "接口 / 多端",
+    summary: "人从哪些入口和它交互。",
+    cells: {
+      "claude-code": "终端 TUI + print/CI + IDE 集成 + 手机/网页远控 + 语音。",
+      "openclaw": "IM 网关（Telegram/Matrix/…）+ TTS。",
+      "hermes": "多平台 gateway（CLI/Telegram/Discord/Slack/飞书/微信…）+ ACP。",
+      "opencode": "TUI（SolidJS）+ 桌面（Tauri）+ VS Code + Web + **SDK / HTTP API**。",
+    },
+  },
+  {
+    id: "sessions",
+    cat: "orchestration",
+    title: "会话持久化 / 回滚",
+    summary: "会话怎么存、能不能恢复、能不能回到某个检查点。",
+    cells: {
+      "claude-code": "会话保存/恢复（`-c`/`-r`/`--fork-session`）+ `/rewind` 检查点回滚。",
+      "openclaw": "会话与记忆持久化。",
+      "hermes": "**SQLite session + FTS5 检索**；压缩派生子 session（parent 链）。",
+      "opencode": "**服务端会话**（关终端不丢）+ session pinning；Drizzle + SQLite。",
+    },
+  },
+  {
+    id: "resilience",
+    cat: "orchestration",
+    title: "容错 / 韧性",
+    summary: "限流、超时、模型过载时怎么扛。",
+    cells: {
+      "claude-code": "print 模式 `--fallback-model` / `--max-budget` / 重试；`api_retry` 事件流。",
+      "openclaw": "基础重试。",
+      "hermes": "**错误分类器 + 抖动退避 + 凭据轮换 + 多 provider fallback**（恢复后按轮切回主）。",
+      "opencode": "AI SDK 重试 + provider 切换。",
+    },
+  },
+];
+
+window.DECISION = [
+  {
+    want: "最强、最省心的编码体验 + 官方支持",
+    pick: "claude-code",
+    why: "模型质量、工具编排、IDE/CLI 集成最成熟；不在意闭源与按量计费。",
+  },
+  {
+    want: "完全开源、可改、不锁 provider、终端优先",
+    pick: "opencode",
+    why: "MIT 开源 + 75+ provider + 客户端/SDK 生态，适合自己魔改。",
+  },
+  {
+    want: "自托管、provider 无关、长期运行 + 自我改进的私人 agent",
+    pick: "hermes",
+    why: "缓存信条、容错、cron/kanban、技能 curator 都为长期个人助理设计。",
+  },
+  {
+    want: "多端 IM 个人助理",
+    pick: "hermes",
+    why: "OpenClaw 的后继，多平台 gateway 更完整；OpenClaw 是上一代形态。",
+  },
+  {
+    want: "理解这些 harness 的设计演化与取舍",
+    pick: "openclaw",
+    why: "OpenClaw 是 Hermes 前身，对照两代能看清「控制上下文增长」等关键取舍。",
+  },
+];
+
+  </script>
+  <script>
+/* ============================================================
+   Agent Harness 横向对比 — 单页渲染器
+   读取 window.HARNESSES / CATEGORIES / DIMENSIONS / DECISION。
+   单页长滚动 + 侧栏锚点导航 + scroll-spy 高亮 + 阅读进度条。
+   ============================================================ */
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function inlineMd(s) {
+  return escapeHtml(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+
+const app = {
+  el: {},
+  spy: [],
+
+  byId(id) { return this.harnessMap[id]; },
+
+  init() {
+    this.harnessMap = {};
+    HARNESSES.forEach(h => { this.harnessMap[h.id] = h; });
+    this.el.content = document.getElementById("content-inner");
+    this.el.nav = document.getElementById("nav");
+    this.el.progress = document.getElementById("progress-fill");
+    this.el.sidebar = document.getElementById("sidebar");
+    this.el.scrim = document.getElementById("scrim");
+
+    this.render();
+    this.buildNav();
+    this.wireInteractions();
+    this.collectSpy();
+
+    document.getElementById("menu-toggle").addEventListener("click", () => this.toggleMenu());
+    this.el.scrim.addEventListener("click", () => this.toggleMenu(false));
+    window.addEventListener("scroll", () => this.onScroll(), { passive: true });
+    window.addEventListener("resize", () => this.collectSpy());
+    this.onScroll();
+  },
+
+  toggleMenu(force) {
+    const open = force === undefined ? !this.el.sidebar.classList.contains("open") : force;
+    this.el.sidebar.classList.toggle("open", open);
+    this.el.scrim.classList.toggle("open", open);
+  },
+
+  scrollToId(id) {
+    const t = document.getElementById(id);
+    if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+  },
+
+  // ---------- render whole page ----------
+  render() {
+    let h = "";
+    h += this.renderHero();
+    h += this.renderMatrix();
+    h += this.renderDimensions();
+    h += this.renderProfiles();
+    h += this.renderDecision();
+    h += this.renderFooter();
+    this.el.content.innerHTML = h;
+    this.el.content.classList.add("fade-in");
+  },
+
+  renderHero() {
+    let chips = "";
+    HARNESSES.forEach(hh => {
+      chips += `<div class="legend-chip h-${hh.id}" data-target="profile-${hh.id}">
+        <div class="lc-name">${escapeHtml(hh.name)}</div>
+        <div class="lc-vendor">${escapeHtml(hh.vendor)}</div>
+        <div class="lc-tag">${escapeHtml(hh.tagline)}</div>
+      </div>`;
+    });
+    return `<section id="overview" class="section hero" style="padding-top:6px">
+      <div class="section-eyebrow">AGENT HARNESS · 横向对比</div>
+      <h1>四个主流 <span class="g">Agent Harness</span>，<br>放进同一张表里逐维度对比</h1>
+      <p class="hero-lede">同样是"让大模型自己读文件、写代码、跑命令"的 harness，<strong>Claude Code、OpenClaw、Hermes、OpenCode</strong> 走出了四条很不一样的路：闭源官方 vs 开源社区、单循环 vs client-server、绑定单一厂商 vs provider 无关、被动截断 vs 主动摘要。下面把它们在 16 个维度上一一摆开。</p>
+      <div class="hero-meta">
+        <span>◆ 16 个对比维度</span>
+        <span>◆ 4 个 harness</span>
+        <span>◆ 含选型决策表</span>
+      </div>
+      <div class="legend">${chips}</div>
+      <p class="section-lede" style="margin-top:14px">点上面任意一张卡片可直接跳到它的画像；点矩阵里的维度名可跳到该维度的展开解读。</p>
+    </section>`;
+  },
+
+  renderMatrix() {
+    let head = `<th class="corner">维度 \\ Harness</th>`;
+    HARNESSES.forEach(hh => {
+      head += `<th class="harness-col h-${hh.id}">
+        <div class="hc-name">${escapeHtml(hh.name)}</div>
+        <div class="hc-vendor">${escapeHtml(hh.vendor)}</div>
+      </th>`;
+    });
+
+    let body = "";
+    let n = 0;
+    CATEGORIES.forEach(cat => {
+      body += `<tr class="cat-row"><td colspan="5">${escapeHtml(cat.label)}</td></tr>`;
+      cat.dims.forEach(did => {
+        const d = DIMENSIONS.find(x => x.id === did);
+        if (!d) return;
+        n++;
+        let cells = `<td class="dim-name" data-target="dim-${d.id}">${escapeHtml(d.title)}</td>`;
+        HARNESSES.forEach(hh => {
+          cells += `<td class="cell">${inlineMd(d.cells[hh.id] || "—")}</td>`;
+        });
+        body += `<tr>${cells}</tr>`;
+      });
+    });
+
+    return `<section id="matrix" class="section">
+      <div class="section-eyebrow">01 · 一览</div>
+      <h2>对比矩阵</h2>
+      <p class="section-lede">${DIMENSIONS.length} 个维度 × 4 个 harness。这是全局速览，想看某一维度的来龙去脉，点左侧维度名跳到下面的详解。</p>
+      <div class="matrix-wrap">
+        <table class="matrix">
+          <colgroup><col class="dim" /><col /><col /><col /><col /></colgroup>
+          <thead><tr>${head}</tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    </section>`;
+  },
+
+  renderDimensions() {
+    let inner = "";
+    let n = 0;
+    CATEGORIES.forEach(cat => {
+      inner += `<div class="dim-cat-label">${escapeHtml(cat.label)}</div>`;
+      cat.dims.forEach(did => {
+        const d = DIMENSIONS.find(x => x.id === did);
+        if (!d) return;
+        n++;
+        let cards = "";
+        HARNESSES.forEach(hh => {
+          cards += `<div class="dim-card h-${hh.id}">
+            <div class="dc-name">${escapeHtml(hh.name)}</div>
+            <div class="dc-body">${inlineMd(d.cells[hh.id] || "—")}</div>
+          </div>`;
+        });
+        inner += `<div id="dim-${d.id}" class="dim-block">
+          <h3>${String(n).padStart(2, "0")} · ${escapeHtml(d.title)}</h3>
+          <p class="dim-summary">${inlineMd(d.summary)}</p>
+          <div class="dim-grid">${cards}</div>
+        </div>`;
+      });
+    });
+    return `<section id="dimensions" class="section">
+      <div class="section-eyebrow">02 · 深挖</div>
+      <h2>逐维度详解</h2>
+      <p class="section-lede">每个维度先一句话说清"这条轴在比什么"，再给出四个 harness 的具体做法。</p>
+      ${inner}
+    </section>`;
+  },
+
+  renderProfiles() {
+    let cards = "";
+    HARNESSES.forEach(hh => {
+      const good = hh.strengths.map(s => `<li>${inlineMd(s)}</li>`).join("");
+      const bad = hh.weaknesses.map(s => `<li>${inlineMd(s)}</li>`).join("");
+      cards += `<div id="profile-${hh.id}" class="profile-card h-${hh.id}">
+        <div class="pc-head"><span class="pc-name">${escapeHtml(hh.name)}</span><span class="pc-vendor">${escapeHtml(hh.vendor)}</span></div>
+        <div class="pc-tag">${escapeHtml(hh.tagline)}</div>
+        <div class="pc-one">${inlineMd(hh.oneLiner)}</div>
+        <div class="pc-list-label">强项</div>
+        <ul class="pc-list good">${good}</ul>
+        <div class="pc-list-label">短板 / 代价</div>
+        <ul class="pc-list bad">${bad}</ul>
+        <div class="pc-best">最适合：<b>${escapeHtml(hh.bestFor)}</b></div>
+      </div>`;
+    });
+    return `<section id="profiles" class="section">
+      <div class="section-eyebrow">03 · 画像</div>
+      <h2>选手画像</h2>
+      <p class="section-lede">把每个 harness 单独拎出来：一句话定性，加上强项、代价、最适合的场景。</p>
+      <div class="profiles">${cards}</div>
+    </section>`;
+  },
+
+  renderDecision() {
+    let rows = "";
+    DECISION.forEach(r => {
+      const hh = this.byId(r.pick);
+      rows += `<div class="decision-row">
+        <div class="dr-want">${inlineMd(r.want)}</div>
+        <div class="dr-pick h-${r.pick}" data-target="profile-${r.pick}">${escapeHtml(hh ? hh.name : r.pick)}</div>
+        <div class="dr-why">${inlineMd(r.why)}</div>
+      </div>`;
+    });
+    return `<section id="choose" class="section">
+      <div class="section-eyebrow">04 · 选型</div>
+      <h2>如何选型</h2>
+      <p class="section-lede">没有"最好"，只有"最合适"。按你最在意的诉求对号入座。</p>
+      <div class="decision">${rows}</div>
+      <div class="callout">
+        <div class="callout-title">☤ 一条暗线：OpenClaw → Hermes</div>
+        <p>四个里 <strong>OpenClaw 是 Hermes 的前身</strong>（迁移命令 <code>hermes claw migrate</code>）。对照这两代，能清楚看到同一支团队对"如何控制上下文增长"的思路演变：OpenClaw 在源头截断单条大输出、几乎不整段摘要；Hermes 改成累计到阈值就摘要整段历史，并把 prompt 缓存当成第一约束。</p>
+      </div>
+    </section>`;
+  },
+
+  renderFooter() {
+    return `<footer class="site-foot">
+      <p><strong>口径与来源</strong>：Claude Code 依据其 CLI 文档与本地源码；Hermes / OpenClaw 依据 Hermes 仓库、迁移文档与运行轨迹；OpenCode 依据其
+      <a href="https://opencode.ai/docs/" target="_blank" rel="noopener">官方文档</a>、
+      <a href="https://github.com/sst/opencode" target="_blank" rel="noopener">sst/opencode 源码</a> 与公开架构解读。各项目均在持续迭代，细节请以最新版本为准。</p>
+      <p>本页为社区学习用途的横向对比，非任何项目的官方资料。基于 MIT 协议开源。</p>
+    </footer>`;
+  },
+
+  // ---------- nav ----------
+  buildNav() {
+    let html = `<div class="nav-section-label">总览</div><ul class="nav-list">
+      <li class="nav-item lead" data-target="overview"><span class="nav-num">○</span><span class="nav-title">总览与四位选手</span></li>
+      <li class="nav-item lead" data-target="matrix"><span class="nav-num">▦</span><span class="nav-title">对比矩阵</span></li>
+    </ul>`;
+
+    let n = 0;
+    html += `<div class="nav-section-label">逐维度详解</div><ul class="nav-list">`;
+    CATEGORIES.forEach(cat => {
+      cat.dims.forEach(did => {
+        const d = DIMENSIONS.find(x => x.id === did);
+        if (!d) return;
+        n++;
+        html += `<li class="nav-item" data-target="dim-${d.id}">
+          <span class="nav-num">${String(n).padStart(2, "0")}</span>
+          <span class="nav-title">${escapeHtml(d.title)}</span>
+        </li>`;
+      });
+    });
+    html += `</ul>`;
+
+    html += `<div class="nav-section-label">画像与选型</div><ul class="nav-list">
+      <li class="nav-item lead" data-target="profiles"><span class="nav-num">◆</span><span class="nav-title">选手画像</span></li>
+      <li class="nav-item lead" data-target="choose"><span class="nav-num">✓</span><span class="nav-title">如何选型</span></li>
+    </ul>`;
+
+    this.el.nav.innerHTML = html;
+    this.el.nav.querySelectorAll(".nav-item").forEach(item => {
+      item.addEventListener("click", () => {
+        this.scrollToId(item.dataset.target);
+        this.toggleMenu(false);
+      });
+    });
+  },
+
+  wireInteractions() {
+    this.el.content.querySelectorAll("[data-target]").forEach(elm => {
+      elm.style.cursor = "pointer";
+      elm.addEventListener("click", () => this.scrollToId(elm.dataset.target));
+    });
+  },
+
+  // ---------- scroll-spy + progress ----------
+  collectSpy() {
+    const items = [...this.el.nav.querySelectorAll(".nav-item")];
+    this.spy = items
+      .map(el => ({ el, sec: document.getElementById(el.dataset.target) }))
+      .filter(t => t.sec);
+  },
+
+  setActiveNav(el) {
+    this.el.nav.querySelectorAll(".nav-item").forEach(n => n.classList.toggle("active", n === el));
+  },
+
+  onScroll() {
+    // progress
+    const docEl = document.documentElement;
+    const total = docEl.scrollHeight - docEl.clientHeight;
+    const pct = total > 0 ? (window.scrollY / total) * 100 : 0;
+    this.el.progress.style.width = pct + "%";
+
+    // spy: pick last target whose top is above the fold line
+    if (!this.spy.length) return;
+    const line = window.scrollY + 140;
+    let active = this.spy[0];
+    for (const t of this.spy) {
+      const top = t.sec.getBoundingClientRect().top + window.scrollY;
+      if (top <= line) active = t;
+    }
+    // near the very bottom → force-activate the last nav item
+    if (window.innerHeight + window.scrollY >= docEl.scrollHeight - 4) {
+      active = this.spy[this.spy.length - 1];
+    }
+    this.setActiveNav(active.el);
+  },
+};
+
+document.addEventListener("DOMContentLoaded", () => app.init());
+
+  </script>
+</body>
+</html>
