@@ -40,7 +40,7 @@ window.HARNESSES = [
     strengths: [
       "多端 IM gateway + TTS，偏「贴身助理」形态",
       "`SOUL.md` / `MEMORY.md` / `USER.md` 记忆雏形",
-      "源头截断省上下文，整段摘要几乎不触发",
+      "源头截断省上下文，整段摘要触发很少",
     ],
     weaknesses: [
       "私有/小众，公开资料少",
@@ -86,7 +86,7 @@ window.HARNESSES = [
     ],
     weaknesses: [
       "无内建长期记忆，靠 `AGENTS.md` 规则",
-      "自动压缩偏被动（约 90% 才触发）",
+      "自动压缩偏被动（接近输入上限才触发）",
       "需自己运维 server 与客户端",
     ],
     bestFor: "想要开源可定制 + 多 provider + 终端优先 + 客户端/SDK 生态。",
@@ -157,7 +157,7 @@ window.DIMENSIONS = [
     summary: "主循环如何推进、用什么机制让模型调用工具。",
     cells: {
       "claude-code": "多轮 `tool_use` 循环（Anthropic 原生）；plan/auto 模式。",
-      "openclaw": "ReAct 循环；seed 模型用 **XML special-token** 表达 function call。",
+      "openclaw": "ReAct 循环；生产轨迹用**原生 OpenAI 式 `tool_calls`**（XML 标记是 claw-eval 兜底，非本体）。",
       "hermes": "同步 ReAct，`ProviderTransport` 统一各家 fc 协议；迭代预算 + 可中断。",
       "opencode": "`SessionPrompt.loop` 状态机 + Vercel AI SDK v5 流式工具循环。",
     },
@@ -180,10 +180,10 @@ window.DIMENSIONS = [
     title: "上下文管理 / 压缩",
     summary: "对话变长后怎么压：什么时候压、压哪一段、用不用模型摘要。",
     cells: {
-      "claude-code": "自动 compaction + 手动 `/compact [focus]`；>70% 提示质量下降。",
-      "openclaw": "**源头截断**单条大工具输出，历史只增不减，几乎不整段摘要。",
+      "claude-code": "自动 compaction（触发≈有效窗口 **−13K**）+ 手动 `/compact [focus]`；70% 只是质量下降提示。",
+      "openclaw": "以**源头截断**为主（多种截断标记）；另有可配摘要 agent，但整段摘要远少于截断。",
       "hermes": "真实 token 越 **50% / 64K** 触发中段摘要（辅助模型）+ 防抖动退避。",
-      "opencode": "隐藏 compaction agent，约 **90%** 上下文时自动摘要会话。",
+      "opencode": "**双机制**：就地剪枝旧工具输出（保护近 2 轮/skill）+ 隐藏 summary agent 摘要头部；触发≈输入上限 **−20K**。",
     },
   },
   {

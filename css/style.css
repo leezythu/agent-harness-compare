@@ -186,6 +186,56 @@ table.matrix tbody tr:last-child td { border-bottom: none; }
 .dim-card .dc-name { font-weight: 700; font-size: 13.5px; color: var(--accent); margin-bottom: 5px; }
 .dim-card .dc-body { font-size: 13.5px; color: var(--text-dim); line-height: 1.55; }
 
+/* ---------- Core-code cards ---------- */
+.dim-code { margin-top: 18px; }
+.dim-code-label {
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--text-faint); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px dashed var(--border);
+}
+.code-card {
+  border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: 9px; background: var(--bg-elev); margin-bottom: 12px; overflow: hidden;
+}
+.code-cardhead {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 9px 14px 0;
+}
+.code-cardhead .cc-harness { font-weight: 700; font-size: 13px; color: var(--accent); }
+.code-cardhead .cc-label { font-size: 12px; color: var(--text-dim); }
+.code-filebar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 4px 14px 8px;
+}
+.code-filebar .file-path {
+  font-family: var(--mono); font-size: 11.5px; color: var(--text-faint);
+  word-break: break-all;
+}
+.copy-btn {
+  flex: none; font-family: var(--mono); font-size: 11px; color: var(--text-dim);
+  background: var(--bg-elev-2); border: 1px solid var(--border); border-radius: 6px;
+  padding: 3px 10px; cursor: pointer; transition: all .15s ease;
+}
+.copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+.copy-btn.copied { border-color: var(--green, #4ec9b0); color: var(--green, #4ec9b0); }
+.code-card pre {
+  margin: 0; padding: 12px 14px; overflow-x: auto;
+  background: var(--bg-code, #0c0f16); border-top: 1px solid var(--border);
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+}
+.code-card pre code {
+  background: none; border: none; padding: 0; color: var(--text); font-size: inherit;
+  white-space: pre; display: block;
+}
+.code-explain {
+  padding: 10px 14px; font-size: 13px; color: var(--text-dim); line-height: 1.55;
+  border-top: 1px solid var(--border-soft);
+}
+/* syntax tokens */
+.tok-kw  { color: #c586c0; }
+.tok-str { color: #ce9178; }
+.tok-num { color: #b5cea8; }
+.tok-com { color: #6a9955; font-style: italic; }
+
 /* ---------- Profile cards ---------- */
 .profiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 8px; }
 .profile-card {

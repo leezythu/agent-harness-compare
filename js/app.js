@@ -15,6 +15,37 @@ function inlineMd(s) {
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 }
 
+const CODE_KEYWORDS = new Set(
+  ("def class return if elif else for while in not and or is None True False import from as with try except finally raise yield lambda async await global nonlocal pass break continue assert del self " +
+   "function const let var new extends export type interface enum throw catch switch case default typeof instanceof void this super public private protected readonly static get set null undefined true false satisfies namespace of")
+    .split(/\s+/)
+);
+
+// Tiny multi-language highlighter (Python / TS / JS / YAML). Tokenizes the raw
+// source so HTML escaping happens per-token; keeps quotes/backslashes verbatim.
+function highlightCode(code, lang) {
+  const slash = ["ts", "js", "javascript", "typescript", "json"].includes(lang);
+  const commentPat = slash ? "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/" : "#[^\\n]*";
+  const re = new RegExp(
+    "(" + commentPat + ")" +
+    "|(\"\"\"[\\s\\S]*?\"\"\"|'''[\\s\\S]*?'''|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`)" +
+    "|(\\b\\d[\\d_]*\\.?\\d*\\b)" +
+    "|([A-Za-z_$][\\w$]*)" +
+    "|(\\s+)" +
+    "|([\\s\\S])",
+    "g"
+  );
+  let out = "", m;
+  while ((m = re.exec(code))) {
+    if (m[1]) out += '<span class="tok-com">' + escapeHtml(m[1]) + "</span>";
+    else if (m[2]) out += '<span class="tok-str">' + escapeHtml(m[2]) + "</span>";
+    else if (m[3]) out += '<span class="tok-num">' + escapeHtml(m[3]) + "</span>";
+    else if (m[4]) out += CODE_KEYWORDS.has(m[4]) ? '<span class="tok-kw">' + escapeHtml(m[4]) + "</span>" : escapeHtml(m[4]);
+    else out += escapeHtml(m[5] != null ? m[5] : m[6]);
+  }
+  return out;
+}
+
 const app = {
   el: {},
   spy: [],
@@ -22,6 +53,7 @@ const app = {
   byId(id) { return this.harnessMap[id]; },
 
   init() {
+    this._cid = 0;
     this.harnessMap = {};
     HARNESSES.forEach(h => { this.harnessMap[h.id] = h; });
     this.el.content = document.getElementById("content-inner");
@@ -64,6 +96,48 @@ const app = {
     h += this.renderFooter();
     this.el.content.innerHTML = h;
     this.el.content.classList.add("fade-in");
+    this.wireCopyButtons();
+  },
+
+  renderCodeCard(hh, sn) {
+    const cid = "code-" + (++this._cid);
+    const hl = highlightCode(String(sn.code).replace(/\s+$/, ""), sn.lang || "text");
+    return `<div class="code-card h-${hh.id}">
+      <div class="code-cardhead">
+        <span class="cc-harness">${escapeHtml(hh.name)}</span>
+        ${sn.label ? `<span class="cc-label">${escapeHtml(sn.label)}</span>` : ""}
+      </div>
+      <div class="code-filebar">
+        <span class="file-path">${escapeHtml(sn.file)}${sn.lines ? " · " + escapeHtml(sn.lines) : ""}</span>
+        <button class="copy-btn" type="button" data-copy="${cid}">复制</button>
+      </div>
+      <pre><code id="${cid}" class="lang-${escapeHtml(sn.lang || "text")}">${hl}</code></pre>
+      ${sn.explain ? `<div class="code-explain">${inlineMd(sn.explain)}</div>` : ""}
+    </div>`;
+  },
+
+  wireCopyButtons() {
+    this.el.content.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = document.getElementById(btn.dataset.copy);
+        if (!target) return;
+        const text = target.innerText;
+        const done = () => {
+          const prev = btn.textContent;
+          btn.textContent = "已复制";
+          btn.classList.add("copied");
+          setTimeout(() => { btn.textContent = prev; btn.classList.remove("copied"); }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(done);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta); done();
+        }
+      });
+    });
   },
 
   renderHero() {
@@ -144,10 +218,22 @@ const app = {
             <div class="dc-body">${inlineMd(d.cells[hh.id] || "—")}</div>
           </div>`;
         });
+        let codeHtml = "";
+        const codeForDim = (window.CODE || {})[d.id];
+        if (codeForDim) {
+          let cc = "";
+          HARNESSES.forEach(hh => {
+            const snippets = codeForDim[hh.id];
+            if (!snippets || !snippets.length) return;
+            snippets.forEach(sn => { cc += this.renderCodeCard(hh, sn); });
+          });
+          if (cc) codeHtml = `<div class="dim-code"><div class="dim-code-label">核心代码 · 真实源码片段</div>${cc}</div>`;
+        }
         inner += `<div id="dim-${d.id}" class="dim-block">
           <h3>${String(n).padStart(2, "0")} · ${escapeHtml(d.title)}</h3>
           <p class="dim-summary">${inlineMd(d.summary)}</p>
           <div class="dim-grid">${cards}</div>
+          ${codeHtml}
         </div>`;
       });
     });
@@ -207,9 +293,9 @@ const app = {
 
   renderFooter() {
     return `<footer class="site-foot">
-      <p><strong>口径与来源</strong>：Claude Code 依据其 CLI 文档与本地源码；Hermes / OpenClaw 依据 Hermes 仓库、迁移文档与运行轨迹；OpenCode 依据其
-      <a href="https://opencode.ai/docs/" target="_blank" rel="noopener">官方文档</a>、
-      <a href="https://github.com/sst/opencode" target="_blank" rel="noopener">sst/opencode 源码</a> 与公开架构解读。各项目均在持续迭代，细节请以最新版本为准。</p>
+      <p><strong>口径与来源</strong>：表中「核心代码」均直接摘自各自<strong>真实源码</strong>并标注 <code>文件:行号</code>——OpenCode 来自
+      <a href="https://github.com/sst/opencode" target="_blank" rel="noopener">sst/opencode</a>（MIT）、Hermes 与 Claude Code 来自本地源码。
+      OpenClaw 为内部产品、<strong>无公开源码</strong>，其代码栏用 ClawMark 评测台配置、迁移脚本与生产轨迹佐证（已剔除任何密钥与个人信息）。各项目持续迭代，细节以最新版本为准。</p>
       <p>本页为社区学习用途的横向对比，非任何项目的官方资料。基于 MIT 协议开源。</p>
     </footer>`;
   },

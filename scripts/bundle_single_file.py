@@ -13,6 +13,7 @@ OUT = ROOT / "harness-compare.html"
 
 css = (ROOT / "css/style.css").read_text(encoding="utf-8")
 js_data = (ROOT / "data/harnesses.js").read_text(encoding="utf-8")
+js_code = (ROOT / "data/code.js").read_text(encoding="utf-8")
 js_app = (ROOT / "js/app.js").read_text(encoding="utf-8")
 favicon = (ROOT / "assets/favicon.svg").read_text(encoding="utf-8")
 
@@ -60,6 +61,9 @@ html = f"""<!DOCTYPE html>
 
   <script>
 {safe_js(js_data)}
+  </script>
+  <script>
+{safe_js(js_code)}
   </script>
   <script>
 {safe_js(js_app)}
