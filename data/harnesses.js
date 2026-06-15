@@ -79,8 +79,8 @@ window.HARNESSES = [
     oneLiner:
       "开源（Bun/TS）、client-server、provider 无关的终端编码 agent，配套 TUI/桌面/IDE/SDK 客户端生态。",
     strengths: [
-      "**完全开源（MIT，~175k★）**，一切皆 markdown，可深度定制",
-      "Vercel AI SDK v5 → **75+ provider**",
+      "**完全开源（MIT，~175k★）**，自定义皆 markdown，可深度定制",
+      "Vercel AI SDK v6 + models.dev → **上百家 provider**",
       "客户端生态：TUI/桌面(Tauri)/VS Code/Web/SDK/HTTP API",
       "LSP 原生集成 + 一等 MCP 客户端 + 服务端会话持久",
     ],
@@ -147,7 +147,7 @@ window.DIMENSIONS = [
       "claude-code": "单进程 CLI/TUI（含 print 模式）；可起 remote-control 服务做远控。",
       "openclaw": "**本地 Gateway 控制面**（常驻 daemon）+ 每 agent 会话/沙箱；iOS/Android/桌面节点接入。",
       "hermes": "单同步 ReAct 循环 + 「窄腰」；可作 gateway 常驻。",
-      "opencode": "**client-server**：Hono HTTP + SSE 事件总线，多客户端共享一个后端。",
+      "opencode": "**client-server**：Effect HttpApi + SSE 事件总线（GlobalBus），多客户端共享一个后端。",
     },
   },
   {
@@ -159,7 +159,7 @@ window.DIMENSIONS = [
       "claude-code": "多轮 `tool_use` 循环（Anthropic 原生）；plan/auto 模式。",
       "openclaw": "外层（可插 steering 消息）+ 内层 ReAct：流式 → 执行 `toolCall` → 回灌；畸形纯文本调用由 `tool-call-repair` 修复。",
       "hermes": "同步 ReAct，`ProviderTransport` 统一各家 fc 协议；迭代预算 + 可中断。",
-      "opencode": "`SessionPrompt.loop` 状态机 + Vercel AI SDK v5 流式工具循环。",
+      "opencode": "`SessionPrompt.loop` 状态机 + Vercel AI SDK **v6**（`streamText`）流式工具循环。",
     },
   },
   {
@@ -171,7 +171,7 @@ window.DIMENSIONS = [
       "claude-code": "主要 **Anthropic**（sonnet/opus/haiku）；可指向兼容代理。",
       "openclaw": "**provider 无关**：8 个内建 API 家族（anthropic/openai/google/mistral/azure…）+ 插件；主模型 → `fallbacks` 链 + auth profile 轮换。",
       "hermes": "**provider 无关**，多 transport（Anthropic/OpenAI/Gemini/Bedrock/Codex）+ fallback。",
-      "opencode": "**provider 无关**，Vercel AI SDK v5，**75+ provider**。",
+      "opencode": "**provider 无关**：模型目录来自 **models.dev** + 内置 `@ai-sdk/*` 动态加载（上百家，非硬编码）。",
     },
   },
   {
@@ -193,9 +193,9 @@ window.DIMENSIONS = [
     summary: "是否把 prompt 前缀缓存当成一等约束来省钱省延迟。",
     cells: {
       "claude-code": "缓存感知（含 cache-break 检测），按会话维持前缀。",
-      "openclaw": "未作为一等约束。",
+      "openclaw": "**一等关注**：Anthropic `cache_control` 断点 + `prompt_cache_key`/`retention`，保留稳定 system 前缀。",
       "hermes": "**缓存神圣不可侵犯**——系统提示每会话只建一次，压缩是唯一允许的失效点。",
-      "opencode": "依赖 provider / AI SDK 的缓存；`ProviderTransform` 归一化消息。",
+      "opencode": "`ProviderTransform` **主动**给 Anthropic 系注入 `cacheControl` 断点（非只靠 SDK 默认）。",
     },
   },
   {
@@ -205,7 +205,7 @@ window.DIMENSIONS = [
     summary: "跨会话记住项目与用户偏好的机制。",
     cells: {
       "claude-code": "`CLAUDE.md`（多层）+ 自动项目记忆（`~/.claude/projects`）+ 团队记忆同步。",
-      "openclaw": "注入 `AGENTS.md` / `SOUL.md` / `TOOLS.md`（workspace 根）+ 技能；偏人格/工具说明而非长期记忆库。",
+      "openclaw": "工作区注入 `AGENTS/SOUL/TOOLS/MEMORY.md` + `memory_search`/`memory_get`（**sqlite-vec 向量检索**）长期记忆。",
       "hermes": "`MEMORY.md`/`USER.md` 注入系统提示易变层；外部 provider 改注入用户消息以保缓存。",
       "opencode": "`AGENTS.md`（兼读 `CLAUDE.md`）项目/全局规则；会话级 summary，**无内建长期记忆**。",
     },
@@ -231,7 +231,7 @@ window.DIMENSIONS = [
       "claude-code": "slash 命令 + 技能（`.claude/skills`）+ 自定义命令 + 插件 + **8 类 hooks**。",
       "openclaw": "`~/.openclaw/workspace/skills/<skill>/SKILL.md` + 技能市场 **ClawHub** + 插件 SDK。",
       "hermes": "`SKILL.md` 注入用户消息 + 后台 review fork 写技能 + **curator 自动归档**。",
-      "opencode": "**一切皆 markdown**（自定义 agents/commands）；远程配置 `.well-known/opencode`。",
+      "opencode": "自定义 **agent/命令/技能皆 markdown**（内置 agent 在代码里）；远程配置 `.well-known/opencode`。",
     },
   },
   {
@@ -241,7 +241,7 @@ window.DIMENSIONS = [
     summary: "接入外部工具/服务（数据库、API、浏览器）的方式。",
     cells: {
       "claude-code": "一等 **MCP**（stdio/http/sse），按 scope 配置；`@资源` 引用。",
-      "openclaw": "插件 SDK（`plugin-sdk`）+ 本地 MCP 模式（companion app）。",
+      "openclaw": "**一等 `mcp.servers`** + Gateway MCP loopback + channel/companion MCP server + 插件打包。",
       "hermes": "MCP + 插件，遵循**窄腰阶梯**（扩展码 > CLI+技能 > 服务门控 > 插件 > MCP > 核心）。",
       "opencode": "一等 **MCP 客户端**，带连接状态 UI。",
     },
@@ -279,7 +279,7 @@ window.DIMENSIONS = [
       "claude-code": "会话保存/恢复（`-c`/`-r`/`--fork-session`）+ `/rewind` 检查点回滚。",
       "openclaw": "每 agent `sessions.json` 索引 + 每会话 JSONL；key 形如 `agent:main:<渠道>:direct:<对端>`；`sessions_list/history/spawn` 工具。",
       "hermes": "**SQLite session + FTS5 检索**；压缩派生子 session（parent 链）。",
-      "opencode": "**服务端会话**（关终端不丢）+ session pinning；Drizzle + SQLite。",
+      "opencode": "**服务端会话**（Drizzle+SQLite，关终端不丢）；置顶(pinning)为客户端本地状态。",
     },
   },
   {
@@ -291,7 +291,7 @@ window.DIMENSIONS = [
       "claude-code": "print 模式 `--fallback-model` / `--max-budget` / 重试；`api_retry` 事件流。",
       "openclaw": "主模型 → `fallbacks` 候选链 + auth profile 冷却轮换 + 重试。",
       "hermes": "**错误分类器 + 抖动退避 + 凭据轮换 + 多 provider fallback**（恢复后按轮切回主）。",
-      "opencode": "AI SDK 重试 + provider 切换。",
+      "opencode": "AI SDK/Effect 重试（同一 provider）；**无自动 provider 切换/回退**。",
     },
   },
 ];
@@ -305,7 +305,7 @@ window.DECISION = [
   {
     want: "完全开源、可改、不锁 provider、终端优先",
     pick: "opencode",
-    why: "MIT 开源 + 75+ provider + 客户端/SDK 生态，适合自己魔改。",
+    why: "MIT 开源 + models.dev 接上百家模型 + 客户端/SDK 生态，适合自己魔改。",
   },
   {
     want: "自托管、provider 无关、长期运行 + 自我改进的私人 agent",

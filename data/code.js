@@ -193,7 +193,7 @@ if (config.beforeToolCall) {
         const ctx = context(args, options)   // ctx.ask 接到 Permission.ask
         const result = yield* item.execute(args, ctx)
         ...`,
-        explain: "把自有 `Tool.define` 注册表桥接成 Vercel AI SDK v5 的 `tool()`，再交给 `streamText`；执行上下文里 `ctx.ask` 直连权限系统。",
+        explain: "把自有 `Tool.define` 注册表桥接成 Vercel AI SDK v6 的 `tool()`，再交给 `streamText`；执行上下文里 `ctx.ask` 直连权限系统。",
       },
     ],
   },
@@ -377,7 +377,7 @@ if (consecutive529Errors >= MAX_529_RETRIES) {
   }
   ...
 }`,
-        explain: "`ProviderTransform` 在每次调用前按 provider 归一化消息；`Provider.getLanguage` 动态加载 `@ai-sdk/*` 包统一 75+ provider。",
+        explain: "`ProviderTransform.message` 归一化消息，并对 Anthropic 系**主动注入** `cacheControl` 缓存断点；模型目录来自 **models.dev**，`@ai-sdk/*` 动态加载上百家 provider。",
       },
     ],
   },
