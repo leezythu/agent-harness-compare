@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://leezythu.github.io/agent-harness-compare/sitemap.xml
