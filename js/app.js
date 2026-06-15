@@ -361,7 +361,8 @@ const app = {
     return `<div class="site-foot">
       <p><strong>口径与来源</strong>：每个维度的「核心代码」均直接摘自各自<strong>真实源码</strong>并标注 <code>文件:行号</code>——OpenCode 来自
       <a href="https://github.com/anomalyco/opencode" target="_blank" rel="noopener">anomalyco/opencode</a>（MIT）、OpenClaw 来自
-      <a href="https://github.com/openclaw/openclaw" target="_blank" rel="noopener">openclaw/openclaw</a>（MIT），Hermes 与 Claude Code 来自本地源码。各项目持续迭代，细节以最新版本为准。</p>
+      <a href="https://github.com/openclaw/openclaw" target="_blank" rel="noopener">openclaw/openclaw</a>（MIT）、Hermes 来自
+      <a href="https://github.com/NousResearch/hermes-agent" target="_blank" rel="noopener">NousResearch/hermes-agent</a>（MIT），Claude Code 来自本地源码。各项目持续迭代，细节以最新版本为准。</p>
       <p>本页为社区学习用途的横向对比，非任何项目的官方资料。基于 MIT 协议开源。</p>
     </div>`;
   },

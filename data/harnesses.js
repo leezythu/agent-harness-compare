@@ -52,16 +52,16 @@ window.HARNESSES = [
   {
     id: "hermes",
     name: "Hermes",
-    vendor: "可自托管",
+    vendor: "Nous Research · MIT",
     accent: "gold",
-    tagline: "缓存信条 + 窄腰的生产级 harness",
+    tagline: "缓存信条 + 窄腰的自我进化 harness",
     oneLiner:
-      "单 ReAct 循环 +「窄腰」+「prompt 缓存神圣不可侵犯」的生产级、可自托管、provider 无关的 agent harness。",
+      "Nous Research 开源（MIT，Python，约 194k★）的**自我进化** agent harness：单 ReAct 循环 +「窄腰」+「prompt 缓存神圣不可侵犯」，provider 无关、可自托管。",
     strengths: [
-      "**provider 无关**：多 transport + fallback + 凭据轮换",
+      "**provider 无关**：多 transport + fallback + 凭据轮换（200+/300+ 模型）",
       "缓存驱动的成本控制；阈值（50%/64K）摘要压缩",
-      "cron/kanban 跑持久长任务；技能 curator 自我改进",
-      "多平台 gateway（CLI/IM/协作软件），可长期常驻",
+      "**内建学习闭环**：自建/自改技能 + FTS5 会话检索 + Honcho 用户建模",
+      "cron 定时 + 子代理并行 + 6 种终端后端；多平台 gateway 常驻",
     ],
     weaknesses: [
       "单循环而非多智能体编排框架",
@@ -73,7 +73,7 @@ window.HARNESSES = [
   {
     id: "opencode",
     name: "OpenCode",
-    vendor: "sst · 开源 MIT",
+    vendor: "anomalyco · 开源 MIT",
     accent: "blue",
     tagline: "开源 client-server 的终端编码 agent",
     oneLiner:
@@ -126,7 +126,7 @@ window.DIMENSIONS = [
     cells: {
       "claude-code": "**闭源**；`npm i -g @anthropic-ai/claude-code`，需 Anthropic 账号或 API Key。",
       "openclaw": "**完全开源（MIT）**，`openclaw/openclaw`，约 379k★，`npm i -g openclaw`。",
-      "hermes": "可自托管的成品（git/pip 部署），多平台运行。",
+      "hermes": "**完全开源（MIT）**，`NousResearch/hermes-agent`，约 194k★，一行脚本 / pip 安装。",
       "opencode": "**完全开源（MIT）**，`anomalyco/opencode`，约 175k★，npm/Homebrew 安装。",
     },
   },
@@ -140,7 +140,7 @@ window.DIMENSIONS = [
     cells: {
       "claude-code": "TypeScript / Node（打包后分发）。",
       "openclaw": "**TypeScript** monorepo（Node ≥22.19，pnpm）。",
-      "hermes": "Python。",
+      "hermes": "Python（uv · Python 3.11）。",
       "opencode": "TypeScript / **Bun**（Turborepo monorepo，原生 SQLite）。",
     },
   },

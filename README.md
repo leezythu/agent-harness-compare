@@ -4,7 +4,7 @@
 
 - **Claude Code**（Anthropic，闭源官方编码 agent）
 - **OpenClaw**（`openclaw/openclaw`，开源多渠道私人 AI 助理框架）
-- **Hermes**（可自托管、provider 无关的生产级 harness）
+- **Hermes**（`NousResearch/hermes-agent`，开源、自我进化、provider 无关的 harness）
 - **OpenCode**（`anomalyco/opencode`，开源 client-server 终端编码 agent）
 
 从架构拓扑、模型/Provider、上下文压缩、prompt 缓存、记忆、工具与权限、技能扩展、MCP、子代理编排、多端接口、会话持久化到容错韧性，共 **16 个维度**，并附一张「如何选型」决策表。
@@ -54,7 +54,7 @@ python3 scripts/bundle_single_file.py
 ## 口径与来源
 
 - **Claude Code** — 依据其 [CLI 文档](https://code.claude.com/docs/en/cli-reference)与本地源码。
-- **Hermes** — 依据本地 Hermes 仓库源码。
+- **Hermes** — 依据 [`NousResearch/hermes-agent`](https://github.com/NousResearch/hermes-agent)（MIT）源码。
 - **OpenClaw** — 依据 [`openclaw/openclaw`](https://github.com/openclaw/openclaw)（MIT）源码。
 - **OpenCode** — 依据 [官方文档](https://opencode.ai/docs/)、[`anomalyco/opencode`](https://github.com/anomalyco/opencode)（MIT）源码。
 
