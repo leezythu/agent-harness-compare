@@ -1,7 +1,8 @@
 /* ============================================================
-   Agent Harness 横向对比 — 单页渲染器
-   读取 window.HARNESSES / CATEGORIES / DIMENSIONS / DECISION。
-   单页长滚动 + 侧栏锚点导航 + scroll-spy 高亮 + 阅读进度条。
+   Agent Harness 横向对比 — 分页渲染器
+   读取 window.HARNESSES / CATEGORIES / DIMENSIONS / DECISION / CODE。
+   每个维度独立一页：总览 → 16 个维度 → 画像 → 选型。
+   左侧目录 / 顶部底部翻页 / ← → 键 / URL hash 都能切页。
    ============================================================ */
 
 function escapeHtml(s) {
@@ -48,7 +49,6 @@ function highlightCode(code, lang) {
 
 const app = {
   el: {},
-  spy: [],
 
   byId(id) { return this.harnessMap[id]; },
 
@@ -62,16 +62,19 @@ const app = {
     this.el.sidebar = document.getElementById("sidebar");
     this.el.scrim = document.getElementById("scrim");
 
+    this.buildPageDefs();
     this.render();
     this.buildNav();
     this.wireInteractions();
-    this.collectSpy();
+    this.wireCopyButtons();
 
     document.getElementById("menu-toggle").addEventListener("click", () => this.toggleMenu());
     this.el.scrim.addEventListener("click", () => this.toggleMenu(false));
-    window.addEventListener("scroll", () => this.onScroll(), { passive: true });
-    window.addEventListener("resize", () => this.collectSpy());
-    this.onScroll();
+    document.addEventListener("keydown", e => this.onKey(e));
+
+    // open on the page named in the URL hash, else the first page
+    const start = location.hash ? this.indexById[location.hash.slice(1)] : 0;
+    this.goTo(start != null ? start : 0, { instant: true, noHash: true });
   },
 
   toggleMenu(force) {
@@ -80,23 +83,190 @@ const app = {
     this.el.scrim.classList.toggle("open", open);
   },
 
-  scrollToId(id) {
-    const t = document.getElementById(id);
-    if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+  // ---------- page model ----------
+  buildPageDefs() {
+    const defs = [{ id: "overview", kind: "overview", eyebrow: "AGENT HARNESS · 横向对比", navTitle: "总览与四位选手" }];
+    let n = 0;
+    const total = DIMENSIONS.length;
+    CATEGORIES.forEach(cat => {
+      cat.dims.forEach(did => {
+        const d = DIMENSIONS.find(x => x.id === did);
+        if (!d) return;
+        n++;
+        defs.push({ id: "dim-" + d.id, kind: "dim", d, eyebrow: cat.label, dimIndex: n, dimTotal: total, navTitle: d.title });
+      });
+    });
+    defs.push({ id: "profiles", kind: "profiles", eyebrow: "画像 · PROFILES", navTitle: "选手画像" });
+    defs.push({ id: "choose", kind: "choose", eyebrow: "选型 · DECISION", navTitle: "如何选型" });
+    this.pageDefs = defs;
+    this.indexById = {};
+    defs.forEach((p, i) => { this.indexById[p.id] = i; });
   },
 
-  // ---------- render whole page ----------
+  goTo(i, opts) {
+    opts = opts || {};
+    const last = this.pageDefs.length - 1;
+    i = Math.max(0, Math.min(last, i));
+    this.idx = i;
+    const cur = this.pageDefs[i];
+
+    this.pageDefs.forEach((p, k) => {
+      const sec = document.getElementById(p.id);
+      if (sec) sec.classList.toggle("active", k === i);
+    });
+
+    // progress bar reflects page position
+    const pct = last > 0 ? (i / last) * 100 : 100;
+    this.el.progress.style.width = pct + "%";
+
+    // active nav
+    this.el.nav.querySelectorAll(".nav-item").forEach(it => {
+      it.classList.toggle("active", it.dataset.page === cur.id);
+    });
+
+    if (!opts.noHash) history.replaceState(null, "", "#" + cur.id);
+
+    // re-trigger the fade-in on the freshly shown page
+    const sec = document.getElementById(cur.id);
+    if (sec) { sec.classList.remove("pg-anim"); void sec.offsetWidth; sec.classList.add("pg-anim"); }
+
+    window.scrollTo({ top: 0, behavior: opts.instant ? "auto" : "smooth" });
+  },
+
+  onKey(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (e.key === "ArrowRight") { this.goTo(this.idx + 1); }
+    else if (e.key === "ArrowLeft") { this.goTo(this.idx - 1); }
+  },
+
+  // ---------- render ----------
   render() {
     let h = "";
-    h += this.renderHero();
-    h += this.renderMatrix();
-    h += this.renderDimensions();
-    h += this.renderProfiles();
-    h += this.renderDecision();
-    h += this.renderFooter();
+    this.pageDefs.forEach((p, i) => { h += this.renderPage(p, i); });
     this.el.content.innerHTML = h;
-    this.el.content.classList.add("fade-in");
-    this.wireCopyButtons();
+  },
+
+  renderPage(p, i) {
+    let body = "";
+    if (p.kind === "overview") body = this.renderOverview();
+    else if (p.kind === "dim") body = this.renderDim(p);
+    else if (p.kind === "profiles") body = this.renderProfiles();
+    else if (p.kind === "choose") body = this.renderDecision();
+    return `<section class="page" id="${p.id}">
+      ${this.pagerTop(i)}
+      ${body}
+      ${this.pagerBottom(i)}
+    </section>`;
+  },
+
+  pagerTop(i) {
+    const p = this.pageDefs[i];
+    const last = this.pageDefs.length - 1;
+    const counter = p.kind === "dim"
+      ? `维度 ${String(p.dimIndex).padStart(2, "0")} / ${p.dimTotal}`
+      : `${i + 1} / ${this.pageDefs.length}`;
+    const prev = i > 0 ? `data-page="${this.pageDefs[i - 1].id}"` : "disabled";
+    const next = i < last ? `data-page="${this.pageDefs[i + 1].id}"` : "disabled";
+    return `<div class="pager pager-top">
+      <button class="pg-mini" ${prev}>← 上一页</button>
+      <span class="pg-where">${escapeHtml(p.eyebrow || "")}<i>·</i>${counter}</span>
+      <button class="pg-mini" ${next}>下一页 →</button>
+    </div>`;
+  },
+
+  pagerBottom(i) {
+    const last = this.pageDefs.length - 1;
+    const prev = i > 0 ? this.pageDefs[i - 1] : null;
+    const next = i < last ? this.pageDefs[i + 1] : null;
+    const card = (p, dir, lbl) => p
+      ? `<button class="pg-card ${dir}" data-page="${p.id}"><span>${lbl}</span><b>${escapeHtml(p.navTitle)}</b></button>`
+      : `<span class="pg-card empty"></span>`;
+    return `<div class="pager pager-bottom">
+      ${card(prev, "prev", "← 上一页")}
+      ${card(next, "next", "下一页 →")}
+    </div>`;
+  },
+
+  renderOverview() {
+    let chips = "";
+    HARNESSES.forEach(hh => {
+      chips += `<div class="legend-chip h-${hh.id}" data-page="profiles">
+        <div class="lc-name">${escapeHtml(hh.name)}</div>
+        <div class="lc-vendor">${escapeHtml(hh.vendor)}</div>
+        <div class="lc-tag">${escapeHtml(hh.tagline)}</div>
+      </div>`;
+    });
+
+    let toc = "";
+    let n = 0;
+    CATEGORIES.forEach(cat => {
+      cat.dims.forEach(did => {
+        const d = DIMENSIONS.find(x => x.id === did);
+        if (!d) return;
+        n++;
+        toc += `<button class="toc-card" data-page="dim-${d.id}">
+          <span class="toc-num">${String(n).padStart(2, "0")}</span>
+          <span class="toc-body">
+            <span class="toc-title">${escapeHtml(d.title)}</span>
+            <span class="toc-cat">${escapeHtml(cat.label)}</span>
+          </span>
+        </button>`;
+      });
+    });
+
+    return `<div class="hero">
+      <div class="section-eyebrow">AGENT HARNESS · 横向对比</div>
+      <h1>四个主流 <span class="g">Agent Harness</span>，<br>一页一个维度，逐页翻着看</h1>
+      <p class="hero-lede">同样是"让大模型自己读文件、写代码、跑命令"的 harness，<strong>Claude Code、OpenClaw、Hermes、OpenCode</strong> 走出了四条很不一样的路：闭源官方 vs 开源社区、单进程 CLI vs client-server vs 常驻 Gateway、绑定单一厂商 vs provider 无关、早压上下文 vs 贴近满窗才压。下面按 <strong>16 个维度</strong>逐页展开，每页都给"为什么重要 → 四家做法 → 真实源码 → 一句话小结"。</p>
+      <div class="hero-meta">
+        <span>◆ 16 个对比维度</span>
+        <span>◆ 4 个 harness</span>
+        <span>◆ 每页配真实源码</span>
+        <span>◆ 末页含选型决策</span>
+      </div>
+      <div class="legend">${chips}</div>
+      <p class="how-read">用左侧目录、下方的"上一页 / 下一页"，或键盘 <kbd>←</kbd> <kbd>→</kbd> 翻页。点下面任意维度直接跳过去：</p>
+      <div class="toc-grid">${toc}</div>
+    </div>`;
+  },
+
+  renderDim(p) {
+    const d = p.d;
+    let cards = "";
+    HARNESSES.forEach(hh => {
+      cards += `<div class="dim-card h-${hh.id}">
+        <div class="dc-name">${escapeHtml(hh.name)}</div>
+        <div class="dc-body">${inlineMd(d.cells[hh.id] || "—")}</div>
+      </div>`;
+    });
+
+    let codeHtml = "";
+    const codeForDim = (window.CODE || {})[d.id];
+    if (codeForDim) {
+      let cc = "";
+      HARNESSES.forEach(hh => {
+        const snippets = codeForDim[hh.id];
+        if (!snippets || !snippets.length) return;
+        snippets.forEach(sn => { cc += this.renderCodeCard(hh, sn); });
+      });
+      if (cc) codeHtml = `<div class="dim-code"><div class="dim-code-label">核心代码 · 真实源码片段</div>${cc}</div>`;
+    }
+
+    const why = d.why ? `<div class="dim-why"><span class="dim-why-tag">为什么重要</span>${inlineMd(d.why)}</div>` : "";
+    const takeaway = d.takeaway ? `<div class="dim-takeaway"><span class="dim-take-tag">一句话小结</span>${inlineMd(d.takeaway)}</div>` : "";
+
+    return `<div class="dim-page">
+      <div class="section-eyebrow">${escapeHtml(p.eyebrow)} · 维度 ${String(p.dimIndex).padStart(2, "0")}</div>
+      <h2>${escapeHtml(d.title)}</h2>
+      <p class="dim-summary">${inlineMd(d.summary)}</p>
+      ${why}
+      <div class="dim-grid-label">四家分别怎么做</div>
+      <div class="dim-grid">${cards}</div>
+      ${codeHtml}
+      ${takeaway}
+    </div>`;
   },
 
   renderCodeCard(hh, sn) {
@@ -140,111 +310,6 @@ const app = {
     });
   },
 
-  renderHero() {
-    let chips = "";
-    HARNESSES.forEach(hh => {
-      chips += `<div class="legend-chip h-${hh.id}" data-target="profile-${hh.id}">
-        <div class="lc-name">${escapeHtml(hh.name)}</div>
-        <div class="lc-vendor">${escapeHtml(hh.vendor)}</div>
-        <div class="lc-tag">${escapeHtml(hh.tagline)}</div>
-      </div>`;
-    });
-    return `<section id="overview" class="section hero" style="padding-top:6px">
-      <div class="section-eyebrow">AGENT HARNESS · 横向对比</div>
-      <h1>四个主流 <span class="g">Agent Harness</span>，<br>放进同一张表里逐维度对比</h1>
-      <p class="hero-lede">同样是"让大模型自己读文件、写代码、跑命令"的 harness，<strong>Claude Code、OpenClaw、Hermes、OpenCode</strong> 走出了四条很不一样的路：闭源官方 vs 开源社区、单循环 vs client-server、绑定单一厂商 vs provider 无关、被动截断 vs 主动摘要。下面把它们在 16 个维度上一一摆开。</p>
-      <div class="hero-meta">
-        <span>◆ 16 个对比维度</span>
-        <span>◆ 4 个 harness</span>
-        <span>◆ 含选型决策表</span>
-      </div>
-      <div class="legend">${chips}</div>
-      <p class="section-lede" style="margin-top:14px">点上面任意一张卡片可直接跳到它的画像；点矩阵里的维度名可跳到该维度的展开解读。</p>
-    </section>`;
-  },
-
-  renderMatrix() {
-    let head = `<th class="corner">维度 \\ Harness</th>`;
-    HARNESSES.forEach(hh => {
-      head += `<th class="harness-col h-${hh.id}">
-        <div class="hc-name">${escapeHtml(hh.name)}</div>
-        <div class="hc-vendor">${escapeHtml(hh.vendor)}</div>
-      </th>`;
-    });
-
-    let body = "";
-    let n = 0;
-    CATEGORIES.forEach(cat => {
-      body += `<tr class="cat-row"><td colspan="5">${escapeHtml(cat.label)}</td></tr>`;
-      cat.dims.forEach(did => {
-        const d = DIMENSIONS.find(x => x.id === did);
-        if (!d) return;
-        n++;
-        let cells = `<td class="dim-name" data-target="dim-${d.id}">${escapeHtml(d.title)}</td>`;
-        HARNESSES.forEach(hh => {
-          cells += `<td class="cell">${inlineMd(d.cells[hh.id] || "—")}</td>`;
-        });
-        body += `<tr>${cells}</tr>`;
-      });
-    });
-
-    return `<section id="matrix" class="section">
-      <div class="section-eyebrow">01 · 一览</div>
-      <h2>对比矩阵</h2>
-      <p class="section-lede">${DIMENSIONS.length} 个维度 × 4 个 harness。这是全局速览，想看某一维度的来龙去脉，点左侧维度名跳到下面的详解。</p>
-      <div class="matrix-wrap">
-        <table class="matrix">
-          <colgroup><col class="dim" /><col /><col /><col /><col /></colgroup>
-          <thead><tr>${head}</tr></thead>
-          <tbody>${body}</tbody>
-        </table>
-      </div>
-    </section>`;
-  },
-
-  renderDimensions() {
-    let inner = "";
-    let n = 0;
-    CATEGORIES.forEach(cat => {
-      inner += `<div class="dim-cat-label">${escapeHtml(cat.label)}</div>`;
-      cat.dims.forEach(did => {
-        const d = DIMENSIONS.find(x => x.id === did);
-        if (!d) return;
-        n++;
-        let cards = "";
-        HARNESSES.forEach(hh => {
-          cards += `<div class="dim-card h-${hh.id}">
-            <div class="dc-name">${escapeHtml(hh.name)}</div>
-            <div class="dc-body">${inlineMd(d.cells[hh.id] || "—")}</div>
-          </div>`;
-        });
-        let codeHtml = "";
-        const codeForDim = (window.CODE || {})[d.id];
-        if (codeForDim) {
-          let cc = "";
-          HARNESSES.forEach(hh => {
-            const snippets = codeForDim[hh.id];
-            if (!snippets || !snippets.length) return;
-            snippets.forEach(sn => { cc += this.renderCodeCard(hh, sn); });
-          });
-          if (cc) codeHtml = `<div class="dim-code"><div class="dim-code-label">核心代码 · 真实源码片段</div>${cc}</div>`;
-        }
-        inner += `<div id="dim-${d.id}" class="dim-block">
-          <h3>${String(n).padStart(2, "0")} · ${escapeHtml(d.title)}</h3>
-          <p class="dim-summary">${inlineMd(d.summary)}</p>
-          <div class="dim-grid">${cards}</div>
-          ${codeHtml}
-        </div>`;
-      });
-    });
-    return `<section id="dimensions" class="section">
-      <div class="section-eyebrow">02 · 深挖</div>
-      <h2>逐维度详解</h2>
-      <p class="section-lede">每个维度先一句话说清"这条轴在比什么"，再给出四个 harness 的具体做法。</p>
-      ${inner}
-    </section>`;
-  },
-
   renderProfiles() {
     let cards = "";
     HARNESSES.forEach(hh => {
@@ -261,12 +326,12 @@ const app = {
         <div class="pc-best">最适合：<b>${escapeHtml(hh.bestFor)}</b></div>
       </div>`;
     });
-    return `<section id="profiles" class="section">
-      <div class="section-eyebrow">03 · 画像</div>
+    return `<div class="dim-page">
+      <div class="section-eyebrow">画像 · PROFILES</div>
       <h2>选手画像</h2>
-      <p class="section-lede">把每个 harness 单独拎出来：一句话定性，加上强项、代价、最适合的场景。</p>
+      <p class="dim-summary">把每个 harness 单独拎出来：一句话定性，加上强项、代价、最适合的场景。</p>
       <div class="profiles">${cards}</div>
-    </section>`;
+    </div>`;
   },
 
   renderDecision() {
@@ -275,106 +340,77 @@ const app = {
       const hh = this.byId(r.pick);
       rows += `<div class="decision-row">
         <div class="dr-want">${inlineMd(r.want)}</div>
-        <div class="dr-pick h-${r.pick}" data-target="profile-${r.pick}">${escapeHtml(hh ? hh.name : r.pick)}</div>
+        <div class="dr-pick h-${r.pick}" data-page="profiles">${escapeHtml(hh ? hh.name : r.pick)}</div>
         <div class="dr-why">${inlineMd(r.why)}</div>
       </div>`;
     });
-    return `<section id="choose" class="section">
-      <div class="section-eyebrow">04 · 选型</div>
+    return `<div class="dim-page">
+      <div class="section-eyebrow">选型 · DECISION</div>
       <h2>如何选型</h2>
-      <p class="section-lede">没有"最好"，只有"最合适"。按你最在意的诉求对号入座。</p>
+      <p class="dim-summary">没有"最好"，只有"最合适"。按你最在意的诉求对号入座。</p>
       <div class="decision">${rows}</div>
       <div class="callout">
-        <div class="callout-title">☤ 一条暗线：OpenClaw → Hermes</div>
-        <p>四个里 <strong>OpenClaw 是 Hermes 的前身</strong>（迁移命令 <code>hermes claw migrate</code>）。对照这两代，能清楚看到同一支团队对"如何控制上下文增长"的思路演变：OpenClaw 在源头截断单条大输出、几乎不整段摘要；Hermes 改成累计到阈值就摘要整段历史，并把 prompt 缓存当成第一约束。</p>
+        <div class="callout-title">☤ 一条暗线：上下文怎么压</div>
+        <p>四个 harness 最大的分歧，在"上下文怎么控制"。<strong>Hermes 最激进</strong>——累计到真实 token 的 50% 就摘要整段历史，并把 prompt 缓存当成不可侵犯的铁律；<strong>Claude Code、OpenCode、OpenClaw</strong> 则都贴近满窗才触发（窗口减去 13~20K 的安全余量），其中 OpenClaw 阈值最高、因此压得最少。Hermes 还提供从 OpenClaw 迁移的路径（<code>hermes claw migrate</code>），对照这两者能清楚看到"早压 vs 晚压"的取舍。</p>
       </div>
-    </section>`;
+      ${this.renderFootNote()}
+    </div>`;
   },
 
-  renderFooter() {
-    return `<footer class="site-foot">
-      <p><strong>口径与来源</strong>：表中「核心代码」均直接摘自各自<strong>真实源码</strong>并标注 <code>文件:行号</code>——OpenCode 来自
+  renderFootNote() {
+    return `<div class="site-foot">
+      <p><strong>口径与来源</strong>：每个维度的「核心代码」均直接摘自各自<strong>真实源码</strong>并标注 <code>文件:行号</code>——OpenCode 来自
       <a href="https://github.com/anomalyco/opencode" target="_blank" rel="noopener">anomalyco/opencode</a>（MIT）、OpenClaw 来自
       <a href="https://github.com/openclaw/openclaw" target="_blank" rel="noopener">openclaw/openclaw</a>（MIT），Hermes 与 Claude Code 来自本地源码。各项目持续迭代，细节以最新版本为准。</p>
       <p>本页为社区学习用途的横向对比，非任何项目的官方资料。基于 MIT 协议开源。</p>
-    </footer>`;
+    </div>`;
   },
 
   // ---------- nav ----------
   buildNav() {
     let html = `<div class="nav-section-label">总览</div><ul class="nav-list">
-      <li class="nav-item lead" data-target="overview"><span class="nav-num">○</span><span class="nav-title">总览与四位选手</span></li>
-      <li class="nav-item lead" data-target="matrix"><span class="nav-num">▦</span><span class="nav-title">对比矩阵</span></li>
+      <li class="nav-item lead" data-page="overview"><span class="nav-num">○</span><span class="nav-title">总览与四位选手</span></li>
     </ul>`;
 
     let n = 0;
-    html += `<div class="nav-section-label">逐维度详解</div><ul class="nav-list">`;
+    let lastCat = null;
     CATEGORIES.forEach(cat => {
+      html += `<div class="nav-section-label">${escapeHtml(cat.label)}</div><ul class="nav-list">`;
       cat.dims.forEach(did => {
         const d = DIMENSIONS.find(x => x.id === did);
         if (!d) return;
         n++;
-        html += `<li class="nav-item" data-target="dim-${d.id}">
+        html += `<li class="nav-item" data-page="dim-${d.id}">
           <span class="nav-num">${String(n).padStart(2, "0")}</span>
           <span class="nav-title">${escapeHtml(d.title)}</span>
         </li>`;
       });
+      html += `</ul>`;
     });
-    html += `</ul>`;
 
     html += `<div class="nav-section-label">画像与选型</div><ul class="nav-list">
-      <li class="nav-item lead" data-target="profiles"><span class="nav-num">◆</span><span class="nav-title">选手画像</span></li>
-      <li class="nav-item lead" data-target="choose"><span class="nav-num">✓</span><span class="nav-title">如何选型</span></li>
+      <li class="nav-item lead" data-page="profiles"><span class="nav-num">◆</span><span class="nav-title">选手画像</span></li>
+      <li class="nav-item lead" data-page="choose"><span class="nav-num">✓</span><span class="nav-title">如何选型</span></li>
     </ul>`;
 
     this.el.nav.innerHTML = html;
     this.el.nav.querySelectorAll(".nav-item").forEach(item => {
       item.addEventListener("click", () => {
-        this.scrollToId(item.dataset.target);
+        const idx = this.indexById[item.dataset.page];
+        if (idx != null) this.goTo(idx);
         this.toggleMenu(false);
       });
     });
   },
 
   wireInteractions() {
-    this.el.content.querySelectorAll("[data-target]").forEach(elm => {
-      elm.style.cursor = "pointer";
-      elm.addEventListener("click", () => this.scrollToId(elm.dataset.target));
+    this.el.content.querySelectorAll("[data-page]").forEach(elm => {
+      elm.addEventListener("click", () => {
+        if (elm.hasAttribute("disabled")) return;
+        const idx = this.indexById[elm.dataset.page];
+        if (idx != null) this.goTo(idx);
+      });
     });
-  },
-
-  // ---------- scroll-spy + progress ----------
-  collectSpy() {
-    const items = [...this.el.nav.querySelectorAll(".nav-item")];
-    this.spy = items
-      .map(el => ({ el, sec: document.getElementById(el.dataset.target) }))
-      .filter(t => t.sec);
-  },
-
-  setActiveNav(el) {
-    this.el.nav.querySelectorAll(".nav-item").forEach(n => n.classList.toggle("active", n === el));
-  },
-
-  onScroll() {
-    // progress
-    const docEl = document.documentElement;
-    const total = docEl.scrollHeight - docEl.clientHeight;
-    const pct = total > 0 ? (window.scrollY / total) * 100 : 0;
-    this.el.progress.style.width = pct + "%";
-
-    // spy: pick last target whose top is above the fold line
-    if (!this.spy.length) return;
-    const line = window.scrollY + 140;
-    let active = this.spy[0];
-    for (const t of this.spy) {
-      const top = t.sec.getBoundingClientRect().top + window.scrollY;
-      if (top <= line) active = t;
-    }
-    // near the very bottom → force-activate the last nav item
-    if (window.innerHeight + window.scrollY >= docEl.scrollHeight - 4) {
-      active = this.spy[this.spy.length - 1];
-    }
-    this.setActiveNav(active.el);
   },
 };
 
