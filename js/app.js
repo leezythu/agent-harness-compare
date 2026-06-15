@@ -294,8 +294,8 @@ const app = {
   renderFooter() {
     return `<footer class="site-foot">
       <p><strong>口径与来源</strong>：表中「核心代码」均直接摘自各自<strong>真实源码</strong>并标注 <code>文件:行号</code>——OpenCode 来自
-      <a href="https://github.com/sst/opencode" target="_blank" rel="noopener">sst/opencode</a>（MIT）、Hermes 与 Claude Code 来自本地源码。
-      OpenClaw 为内部产品、<strong>无公开源码</strong>，其代码栏用 ClawMark 评测台配置、迁移脚本与生产轨迹佐证（已剔除任何密钥与个人信息）。各项目持续迭代，细节以最新版本为准。</p>
+      <a href="https://github.com/anomalyco/opencode" target="_blank" rel="noopener">anomalyco/opencode</a>（MIT）、OpenClaw 来自
+      <a href="https://github.com/openclaw/openclaw" target="_blank" rel="noopener">openclaw/openclaw</a>（MIT），Hermes 与 Claude Code 来自本地源码。各项目持续迭代，细节以最新版本为准。</p>
       <p>本页为社区学习用途的横向对比，非任何项目的官方资料。基于 MIT 协议开源。</p>
     </footer>`;
   },

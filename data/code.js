@@ -2,11 +2,10 @@
    核心代码片段 — 直接摘自各 harness 的真实源码
    window.CODE[dimensionId][harnessId] = [ { label, file, lines, lang, code, explain }, ... ]
    口径：
-     - OpenCode  : sst/opencode（MIT，本地 clone）
+     - OpenCode  : anomalyco/opencode（MIT，本地 clone）
+     - OpenClaw  : openclaw/openclaw（MIT，本地 clone）
      - Hermes    : 本地 hermes-agent 源码
      - Claude Code: 本地 claude-code 源码（Anthropic 官方 CLI）
-     - OpenClaw  : 无公开/本地源码（内部产品）。以下用 ClawMark 评测台配置 +
-                   生产轨迹证据 + 迁移脚本佐证，均已剔除任何密钥/个人信息。
    ============================================================ */
 
 window.CODE = {
@@ -62,35 +61,52 @@ window.CODE = {
     ],
     "openclaw": [
       {
-        label: "评测台 shell 调用 OpenClaw CLI（无本体源码）",
-        file: "ClawMark/src/clawmark/orchestrator.py",
-        lines: "248–258",
-        lang: "python",
-        code: `async def _send_to_agent(self, *, message: str, timeout_sec: int) -> ExecResult:
-    msg_escaped = shlex.quote(message)
-    cmd = (
-        f"openclaw agent --local"
-        f" --session-id {self.session_id}"
-        f" --message {msg_escaped}"
-        f" --json"
-        f" --timeout {timeout_sec}"
-    )
-    return await self.sandbox.exec(cmd, timeout_sec=timeout_sec + 60)`,
-        explain: "工作区里没有 OpenClaw 本体源码；ClawMark 评测台是 shell 进 `openclaw agent --local` CLI。循环只能从轨迹观察。",
+        label: "主循环 agent-loop（外层 steering + 内层 ReAct）",
+        file: "openclaw/packages/agent-core/src/agent-loop.ts",
+        lines: "273–334",
+        lang: "ts",
+        code: `// Outer loop: continues when queued follow-up messages arrive after agent would stop
+while (true) {
+  let hasMoreToolCalls = true;
+  // Inner loop: process tool calls and steering messages
+  while (hasMoreToolCalls || pendingMessages.length > 0) {
+    // ...inject pending / steering messages first...
+    const message = await streamAssistantResponse(currentContext, config, signal, emit, streamFn, runtime);
+    newMessages.push(message);
+    const toolCalls = message.content.filter((c) => c.type === "toolCall");
+    hasMoreToolCalls = false;
+    if (toolCalls.length > 0) {
+      const executedToolBatch = await executeToolCalls(currentContext, message, config, signal, emit);
+      hasMoreToolCalls = !executedToolBatch.terminate;
+      for (const result of executedToolBatch.messages) currentContext.messages.push(result);
+    }
+    await emit({ type: "turn_end", message, toolResults });
+  }
+}`,
+        explain: "`@openclaw/agent-core` 的标准回合循环：流式响应 → 过滤出 `toolCall` 块 → `executeToolCalls` → 回灌结果，直到没有工具调用；外层 `while` 允许中途插入 steering / 排队消息。",
       },
       {
-        label: "生产轨迹证据：原生 tool_calls + 会话编排工具",
-        file: "openclaw_incremental_data/openclaw_traces.json",
-        lines: "subtype/tools 统计",
-        lang: "js",
-        code: `// 来自 OpenClaw 生产轨迹（已脱敏统计）
-"subtype_counts": {
-  "openclaw_native":    10805,  // 原生 OpenAI 式 tool_calls + role:tool
-  "hermes_on_openclaw":  1096,
-  "openclaw_by_tools":    100
-},
-"openclaw-specific tools": ["agents_list", "sessions_spawn", "sessions_list", "canvas"]`,
-        explain: "轨迹里压倒性是**原生 `tool_calls`**（不是 XML special-token——那是 claw-eval 的兜底解析）；工具面还含 sessions_spawn 等会话编排工具。",
+        label: "工具调用：校验 + beforeToolCall 钩子（+ tool-call-repair）",
+        file: "openclaw/packages/agent-core/src/agent-loop.ts",
+        lines: "787–851",
+        lang: "ts",
+        code: `const preparedToolCall = prepareToolCallArguments(tool, toolCall);
+const validatedArgs = validateToolArguments(tool, preparedToolCall);  // TypeBox schema
+if (config.beforeToolCall) {
+  const beforeResult = await config.beforeToolCall(
+    { assistantMessage, toolCall, args: validatedArgs, context: currentContext },
+    signal,
+  );
+  if (beforeResult?.block) {
+    return {
+      kind: "immediate",
+      result: createErrorToolResult(beforeResult.reason || "Tool execution was blocked"),
+      isError: true,
+    };
+  }
+}
+// 畸形的纯文本 / XML 式工具调用先由 packages/tool-call-repair 修复再执行`,
+        explain: "工具按名解析、用 TypeBox schema 校验参数，再过 `beforeToolCall` 钩子（权限/拦截就在这里）；非标准的纯文本工具调用由独立的 `tool-call-repair` 包修复。",
       },
     ],
     "hermes": [
@@ -206,19 +222,25 @@ export function getAutoCompactThreshold(model: string): number {
     ],
     "openclaw": [
       {
-        label: "轨迹里的源头截断标记 + 第二层摘要配置",
-        file: "OpenClaw 生产轨迹 + openclaw.json",
-        lines: "trace evidence",
-        lang: "python",
-        code: `# (1) 工具结果在源头就地截断（生产轨迹里出现的真实标记）
-[earlier conversation truncated]
-[... 3507 more characters truncated]
-[...truncated AGENTS.md: kept 14000+4000 of 50996 chars. Use file tools to read the full file.]
-[Hint: Results truncated. Use offset=50 to see more, or narrow with a more specific pattern]
+        label: "compaction 阈值（近满窗才触发）",
+        file: "openclaw/packages/agent-core/src/harness/compaction/compaction.ts",
+        lines: "141–244",
+        lang: "ts",
+        code: `export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
+  enabled: true,
+  reserveTokens: 16384,
+  keepRecentTokens: 20000,
+};
 
-# (2) 另有可配置的"摘要式压缩"（迁移脚本读到的 openclaw.json 字段）
-agents.defaults.compaction = { mode: off | ..., model: <summary-model> }`,
-        explain: "以**源头截断**为主（多种截断标记），另有可配的摘要 agent；但轨迹里整段摘要的触发频率远低于截断——这正是「OpenClaw 压缩次数少」的来源。",
+export function calculateContextTokens(usage: Usage): number {
+  return usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+}
+
+export function shouldCompact(contextTokens, contextWindow, settings): boolean {
+  if (!settings.enabled) return false;
+  return contextTokens > contextWindow - settings.reserveTokens;
+}`,
+        explain: "触发条件是 `用量 > 窗口 − reserveTokens`（默认 16K，配置 floor 20K）——**接近满窗**才压。摘要走分块 LLM（`src/agents/compaction.ts`，`BASE_CHUNK_RATIO=0.4`…），保留近 `keepRecentTokens≈20K`、保护标识符与活跃工具对。这正解释了为何它比 Hermes(50%) 压得少。",
       },
     ],
     "hermes": [
@@ -296,21 +318,21 @@ if (consecutive529Errors >= MAX_529_RETRIES) {
     ],
     "openclaw": [
       {
-        label: "注入 provider（两种 api_format）",
-        file: "ClawMark/src/clawmark/orchestrator.py",
-        lines: "166–206",
-        lang: "python",
-        code: `if api_format == "openrouter":
-    api_type = "openai-completions"
-else:
-    api_type = "anthropic-messages"
-
-provider_config = {
-    "baseUrl": api_base, "apiKey": api_key, "api": api_type,
-    "models": [{ "id": model, "contextWindow": 200000, "maxTokens": 16384, ... }],
-}
-config["models"]["providers"]["bench"] = provider_config`,
-        explain: "OpenClaw 用 `openclaw.json` 的 `models.providers` 描述多 provider；api 类型含 `anthropic-messages` / `openai-completions`（迁移文档另列 google-generative-ai 等）。",
+        label: "8 个内建 API 家族 + fallback 链",
+        file: "openclaw/src/llm/providers/register-builtins.ts",
+        lines: "342–411",
+        lang: "ts",
+        code: `export function registerBuiltInApiProviders(): void {
+  registerApiProvider({ api: "anthropic-messages",       stream: streamAnthropic }, SRC);
+  registerApiProvider({ api: "openai-completions",       stream: streamOpenAICompletions }, SRC);
+  registerApiProvider({ api: "mistral-conversations",    stream: streamMistral }, SRC);
+  registerApiProvider({ api: "openai-responses",         stream: streamOpenAIResponses }, SRC);
+  registerApiProvider({ api: "azure-openai-responses",   stream: streamAzureOpenAIResponses }, SRC);
+  registerApiProvider({ api: "openai-chatgpt-responses", stream: streamOpenAICodexResponses }, SRC);
+  registerApiProvider({ api: "google-generative-ai",     stream: streamGoogle }, SRC);
+  registerApiProvider({ api: "google-vertex",            stream: streamGoogleVertex }, SRC);
+}`,
+        explain: "**provider 无关**：8 个内建 API 家族经 `registerApiProvider` 注册（插件可加更多）。`runWithModelFallback`（`src/agents/model-fallback.ts`）把「主模型 + `agents.defaults.model.fallbacks`」组成候选链，逐个解析 auth profile 并带冷却轮换。",
       },
     ],
     "hermes": [
@@ -383,21 +405,26 @@ const askRule = getAskRuleForTool(appState.toolPermissionContext, tool)`,
     ],
     "openclaw": [
       {
-        label: "exec 审批配置（沙箱内关闭）",
-        file: "ClawMark/configs/openclaw.yaml",
-        lines: "12–20",
-        lang: "yaml",
-        code: `# ClawMark 基准：Docker 容器即沙箱，关闭交互审批
-approvals:
-  exec:
-    enabled: false
-tools:
-  exec:
-    security: full
-
-# 真实部署：exec-approvals.json 里 per-agent allowlist[].pattern，
-# 加 openclaw.json 的 approvals.exec.mode = auto | always | smart | manual`,
-        explain: "OpenClaw 有 exec 审批 + 命令 allowlist（按 pattern）；评测沙箱里直接 `enabled: false` 放开，靠容器隔离。",
+        label: "分层工具策略流水线 + 沙箱",
+        file: "openclaw/src/skills/runtime/tool-dispatch.ts",
+        lines: "198–222",
+        lang: "ts",
+        code: `const policyFiltered = applyToolPolicyPipeline({
+  tools,
+  toolMeta: (tool) => getPluginToolMeta(tool),
+  steps: [
+    ...buildDefaultToolPolicyPipelineSteps({
+      profilePolicy, providerProfilePolicy,
+      globalPolicy, globalProviderPolicy,
+      agentPolicy, agentProviderPolicy,
+      groupPolicy, senderPolicy, agentId: resolvedAgentId,
+    }),
+    { policy: sandboxPolicy,  label: "sandbox tools.allow" },
+    { policy: subagentPolicy, label: "subagent tools.allow" },
+    { policy: inheritedToolPolicy, label: "inherited tools" },
+  ],
+});`,
+        explain: "工具可见性是**分层 allow/deny 流水线**：profile → global → agent → group → sender → **sandbox** → subagent。`sandbox.mode: \"non-main\"` 把非 main 会话放进沙箱（默认 Docker），陌生人 DM 默认 `pairing` 配对。",
       },
     ],
     "hermes": [
@@ -472,18 +499,26 @@ if is_gateway or os.getenv("HERMES_EXEC_ASK"):
     ],
     "openclaw": [
       {
-        label: "每会话一个 JSONL",
-        file: "ClawMark/src/clawmark/main.py",
-        lines: "78–83",
-        lang: "python",
-        code: `# 每个会话一个 JSONL 转写文件（ClawMark 从沙箱回拉）
-trace_remote = f"/root/.openclaw/agents/main/sessions/{session_id}.jsonl"
-trace_local = results_dir / task.id / "messages.jsonl"
-await sandbox.download_file(trace_remote, trace_local)
-
-# 另有 sessions.json 索引；channel-scoped key 形如 agent:main:feishu:direct:ou_***
-# 内置 sessions_spawn / sessions_list 工具；reset 策略 daily | idle`,
-        explain: "会话以 `~/.openclaw/agents/main/sessions/<id>.jsonl` 持久化，有 sessions.json 索引、按渠道隔离的 key，以及可配的 reset 策略。",
+        label: "每 agent sessions.json 索引 + 每会话 JSONL",
+        file: "openclaw/src/config/sessions/session-file.ts",
+        lines: "7–45",
+        lang: "ts",
+        code: `export async function resolveAndPersistSessionFile(params: {
+  sessionId: string;
+  sessionKey: string;
+  sessionStore: Record<string, SessionEntry>;
+  storePath: string;
+  agentId?: string;
+  sessionsDir?: string;
+}): Promise<{ sessionFile: string; sessionEntry: SessionEntry }> {
+  const sessionFile = resolveSessionFilePath(sessionId, entryForResolve, {
+    agentId: params.agentId,
+    sessionsDir: params.sessionsDir,
+  });
+  const persistedEntry: SessionEntry = { ...baseEntry, sessionId, updatedAt: now, sessionFile };
+  // 写入 ~/.openclaw/agents/<agentId>/sessions/sessions.json 索引
+}`,
+        explain: "每个 agent 一个 `sessions.json` 索引（`sessionKey → sessionId` + JSONL 路径）+ 每会话一份 JSONL 转写；session key 形如 `agent:main:<渠道>:direct:<对端>`；内置 `sessions_list` / `sessions_history` / `sessions_spawn` 工具。",
       },
     ],
     "hermes": [

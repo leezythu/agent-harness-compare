@@ -32,22 +32,22 @@ window.HARNESSES = [
   {
     id: "openclaw",
     name: "OpenClaw",
-    vendor: "Hermes 前身",
+    vendor: "OpenClaw Foundation",
     accent: "red",
-    tagline: "多端个人助理 agent 的上一代",
+    tagline: "开源的多渠道私人 AI 助理框架",
     oneLiner:
-      "Hermes 的前身：一个以 IM 为主的多端个人助理 agent，靠在源头截断大工具输出来保持上下文精简。",
+      "开源（MIT，TypeScript，约 379k★）的私人 AI 助理框架：本地 Gateway 控制面 + 20+ 聊天渠道 + 每 agent 隔离会话与沙箱；Hermes 提供从它迁移的路径。",
     strengths: [
-      "多端 IM gateway + TTS，偏「贴身助理」形态",
-      "`SOUL.md` / `MEMORY.md` / `USER.md` 记忆雏形",
-      "源头截断省上下文，整段摘要触发很少",
+      "多渠道 inbox（WhatsApp/Telegram/Slack/飞书/微信…）+ 语音 + Canvas + 节点",
+      "Gateway 控制面 + 多 agent 路由 + 分层工具策略 + 沙箱（non-main）",
+      "`AGENTS.md`/`SOUL.md`/`TOOLS.md` 注入 + 技能市场 ClawHub",
     ],
     weaknesses: [
-      "私有/小众，公开资料少",
-      "以单 agent 为主，编排能力弱",
-      "设计与能力已被后继 Hermes 取代（见 `hermes claw migrate`）",
+      "定位是「贴身私人助理」，不是专精编码的 CLI",
+      "Gateway/守护进程 + 多渠道，部署运维偏重",
+      "压缩阈值接近满窗（窗口 − 16K），长任务靠近上限才触发",
     ],
-    bestFor: "理解这代个人 agent 的形态，以及 Hermes 的演化起点与取舍。",
+    bestFor: "想要一个跑在自己设备上、接管各路 IM 的自托管私人助理（own-your-data）。",
   },
   {
     id: "hermes",
@@ -79,7 +79,7 @@ window.HARNESSES = [
     oneLiner:
       "开源（Bun/TS）、client-server、provider 无关的终端编码 agent，配套 TUI/桌面/IDE/SDK 客户端生态。",
     strengths: [
-      "**完全开源（MIT，~131k★）**，一切皆 markdown，可深度定制",
+      "**完全开源（MIT，~175k★）**，一切皆 markdown，可深度定制",
       "Vercel AI SDK v5 → **75+ provider**",
       "客户端生态：TUI/桌面(Tauri)/VS Code/Web/SDK/HTTP API",
       "LSP 原生集成 + 一等 MCP 客户端 + 服务端会话持久",
@@ -121,9 +121,9 @@ window.DIMENSIONS = [
     summary: "能不能拿到源码、怎么安装、是否锁定厂商账号。",
     cells: {
       "claude-code": "**闭源**；`npm i -g @anthropic-ai/claude-code`，需 Anthropic 账号或 API Key。",
-      "openclaw": "Hermes 前身，私有/小众分发，配置位于 `~/.openclaw`。",
+      "openclaw": "**完全开源（MIT）**，`openclaw/openclaw`，约 379k★，`npm i -g openclaw`。",
       "hermes": "可自托管的成品（git/pip 部署），多平台运行。",
-      "opencode": "**完全开源（MIT）**，`sst/opencode`，约 131k★，npm/Homebrew 安装。",
+      "opencode": "**完全开源（MIT）**，`anomalyco/opencode`，约 175k★，npm/Homebrew 安装。",
     },
   },
   {
@@ -133,7 +133,7 @@ window.DIMENSIONS = [
     summary: "底层用什么语言与运行时实现，影响可读性与可改性。",
     cells: {
       "claude-code": "TypeScript / Node（打包后分发）。",
-      "openclaw": "Python（与 Hermes 同源）。",
+      "openclaw": "**TypeScript** monorepo（Node ≥22.19，pnpm）。",
       "hermes": "Python。",
       "opencode": "TypeScript / **Bun**（Turborepo monorepo，原生 SQLite）。",
     },
@@ -145,7 +145,7 @@ window.DIMENSIONS = [
     summary: "进程是怎么组织的——单进程 CLI、常驻 gateway，还是 client-server。",
     cells: {
       "claude-code": "单进程 CLI/TUI（含 print 模式）；可起 remote-control 服务做远控。",
-      "openclaw": "常驻 gateway + agent 循环，多平台适配。",
+      "openclaw": "**本地 Gateway 控制面**（常驻 daemon）+ 每 agent 会话/沙箱；iOS/Android/桌面节点接入。",
       "hermes": "单同步 ReAct 循环 + 「窄腰」；可作 gateway 常驻。",
       "opencode": "**client-server**：Hono HTTP + SSE 事件总线，多客户端共享一个后端。",
     },
@@ -157,7 +157,7 @@ window.DIMENSIONS = [
     summary: "主循环如何推进、用什么机制让模型调用工具。",
     cells: {
       "claude-code": "多轮 `tool_use` 循环（Anthropic 原生）；plan/auto 模式。",
-      "openclaw": "ReAct 循环；生产轨迹用**原生 OpenAI 式 `tool_calls`**（XML 标记是 claw-eval 兜底，非本体）。",
+      "openclaw": "外层（可插 steering 消息）+ 内层 ReAct：流式 → 执行 `toolCall` → 回灌；畸形纯文本调用由 `tool-call-repair` 修复。",
       "hermes": "同步 ReAct，`ProviderTransport` 统一各家 fc 协议；迭代预算 + 可中断。",
       "opencode": "`SessionPrompt.loop` 状态机 + Vercel AI SDK v5 流式工具循环。",
     },
@@ -169,7 +169,7 @@ window.DIMENSIONS = [
     summary: "能接哪些模型厂商、是否锁定单一 provider。",
     cells: {
       "claude-code": "主要 **Anthropic**（sonnet/opus/haiku）；可指向兼容代理。",
-      "openclaw": "OpenRouter / OpenAI / Anthropic（迁移文档可见多 key）。",
+      "openclaw": "**provider 无关**：8 个内建 API 家族（anthropic/openai/google/mistral/azure…）+ 插件；主模型 → `fallbacks` 链 + auth profile 轮换。",
       "hermes": "**provider 无关**，多 transport（Anthropic/OpenAI/Gemini/Bedrock/Codex）+ fallback。",
       "opencode": "**provider 无关**，Vercel AI SDK v5，**75+ provider**。",
     },
@@ -181,7 +181,7 @@ window.DIMENSIONS = [
     summary: "对话变长后怎么压：什么时候压、压哪一段、用不用模型摘要。",
     cells: {
       "claude-code": "自动 compaction（触发≈有效窗口 **−13K**）+ 手动 `/compact [focus]`；70% 只是质量下降提示。",
-      "openclaw": "以**源头截断**为主（多种截断标记）；另有可配摘要 agent，但整段摘要远少于截断。",
+      "openclaw": "摘要式压缩：`用量 > 窗口 − reserveTokens`（默认 16K，floor 20K）触发，分块 LLM 摘要、保留近 ~20K、保护标识符/活跃工具对；阈值近满窗 → 比 Hermes(50%) 触发少。",
       "hermes": "真实 token 越 **50% / 64K** 触发中段摘要（辅助模型）+ 防抖动退避。",
       "opencode": "**双机制**：就地剪枝旧工具输出（保护近 2 轮/skill）+ 隐藏 summary agent 摘要头部；触发≈输入上限 **−20K**。",
     },
@@ -205,7 +205,7 @@ window.DIMENSIONS = [
     summary: "跨会话记住项目与用户偏好的机制。",
     cells: {
       "claude-code": "`CLAUDE.md`（多层）+ 自动项目记忆（`~/.claude/projects`）+ 团队记忆同步。",
-      "openclaw": "`SOUL.md` / `MEMORY.md` / `USER.md`，由 agent 自整理。",
+      "openclaw": "注入 `AGENTS.md` / `SOUL.md` / `TOOLS.md`（workspace 根）+ 技能；偏人格/工具说明而非长期记忆库。",
       "hermes": "`MEMORY.md`/`USER.md` 注入系统提示易变层；外部 provider 改注入用户消息以保缓存。",
       "opencode": "`AGENTS.md`（兼读 `CLAUDE.md`）项目/全局规则；会话级 summary，**无内建长期记忆**。",
     },
@@ -217,7 +217,7 @@ window.DIMENSIONS = [
     summary: "工具集怎么暴露、危险操作怎么把关。",
     cells: {
       "claude-code": "细粒度 allow/ask/deny + 权限模式（plan/acceptEdits/bypass）。",
-      "openclaw": "exec 审批 + 命令 allowlist（`exec_approval_patterns.yaml`）。",
+      "openclaw": "**分层工具策略**（profile→global→agent→group→sender→sandbox→subagent 的 allow/deny）+ 沙箱（non-main）+ DM 配对。",
       "hermes": "工具 registry/toolsets 组成「窄腰」 + 审批；工具统一返回 JSON 字符串契约。",
       "opencode": "按 agent 配 permission（edit/bash…）；`plan` agent 只读。",
     },
@@ -229,7 +229,7 @@ window.DIMENSIONS = [
     summary: "怎么把可复用的流程沉淀成技能、命令或插件。",
     cells: {
       "claude-code": "slash 命令 + 技能（`.claude/skills`）+ 自定义命令 + 插件 + **8 类 hooks**。",
-      "openclaw": "`skills/` 目录（可迁移进 Hermes 的 openclaw-imports）。",
+      "openclaw": "`~/.openclaw/workspace/skills/<skill>/SKILL.md` + 技能市场 **ClawHub** + 插件 SDK。",
       "hermes": "`SKILL.md` 注入用户消息 + 后台 review fork 写技能 + **curator 自动归档**。",
       "opencode": "**一切皆 markdown**（自定义 agents/commands）；远程配置 `.well-known/opencode`。",
     },
@@ -241,7 +241,7 @@ window.DIMENSIONS = [
     summary: "接入外部工具/服务（数据库、API、浏览器）的方式。",
     cells: {
       "claude-code": "一等 **MCP**（stdio/http/sse），按 scope 配置；`@资源` 引用。",
-      "openclaw": "经 skills/工具接入（不强调 MCP）。",
+      "openclaw": "插件 SDK（`plugin-sdk`）+ 本地 MCP 模式（companion app）。",
       "hermes": "MCP + 插件，遵循**窄腰阶梯**（扩展码 > CLI+技能 > 服务门控 > 插件 > MCP > 核心）。",
       "opencode": "一等 **MCP 客户端**，带连接状态 UI。",
     },
@@ -253,7 +253,7 @@ window.DIMENSIONS = [
     summary: "能不能派生子 agent、并行跑多个任务、做多智能体编排。",
     cells: {
       "claude-code": "subagents + **Agent Teams**（in-process/tmux）+ Agent View 看板 + worktree 并行。",
-      "openclaw": "以单 agent 为主。",
+      "openclaw": "**多 agent 路由**（按渠道/账号/对端隔离 workspace + 会话）+ `sessions_spawn` 派生子会话。",
       "hermes": "`delegate_task` 派子 agent（**阻塞父轮**）+ cron/kanban 跑持久长任务。",
       "opencode": "主/子 agent（build/plan）；子 agent 独立**子 session + 独立上下文窗口**，支持后台 subagent。",
     },
@@ -265,7 +265,7 @@ window.DIMENSIONS = [
     summary: "人从哪些入口和它交互。",
     cells: {
       "claude-code": "终端 TUI + print/CI + IDE 集成 + 手机/网页远控 + 语音。",
-      "openclaw": "IM 网关（Telegram/Matrix/…）+ TTS。",
+      "openclaw": "20+ 聊天渠道（WhatsApp/Telegram/Slack/飞书/微信/QQ…）+ 语音（Wake/Talk）+ Canvas + iOS/Android/桌面节点。",
       "hermes": "多平台 gateway（CLI/Telegram/Discord/Slack/飞书/微信…）+ ACP。",
       "opencode": "TUI（SolidJS）+ 桌面（Tauri）+ VS Code + Web + **SDK / HTTP API**。",
     },
@@ -277,7 +277,7 @@ window.DIMENSIONS = [
     summary: "会话怎么存、能不能恢复、能不能回到某个检查点。",
     cells: {
       "claude-code": "会话保存/恢复（`-c`/`-r`/`--fork-session`）+ `/rewind` 检查点回滚。",
-      "openclaw": "会话与记忆持久化。",
+      "openclaw": "每 agent `sessions.json` 索引 + 每会话 JSONL；key 形如 `agent:main:<渠道>:direct:<对端>`；`sessions_list/history/spawn` 工具。",
       "hermes": "**SQLite session + FTS5 检索**；压缩派生子 session（parent 链）。",
       "opencode": "**服务端会话**（关终端不丢）+ session pinning；Drizzle + SQLite。",
     },
@@ -289,7 +289,7 @@ window.DIMENSIONS = [
     summary: "限流、超时、模型过载时怎么扛。",
     cells: {
       "claude-code": "print 模式 `--fallback-model` / `--max-budget` / 重试；`api_retry` 事件流。",
-      "openclaw": "基础重试。",
+      "openclaw": "主模型 → `fallbacks` 候选链 + auth profile 冷却轮换 + 重试。",
       "hermes": "**错误分类器 + 抖动退避 + 凭据轮换 + 多 provider fallback**（恢复后按轮切回主）。",
       "opencode": "AI SDK 重试 + provider 切换。",
     },
@@ -313,13 +313,13 @@ window.DECISION = [
     why: "缓存信条、容错、cron/kanban、技能 curator 都为长期个人助理设计。",
   },
   {
-    want: "多端 IM 个人助理",
-    pick: "hermes",
-    why: "OpenClaw 的后继，多平台 gateway 更完整；OpenClaw 是上一代形态。",
+    want: "多渠道、跑在自己设备上的私人助理",
+    pick: "openclaw",
+    why: "20+ IM 渠道 + 语音/Canvas + Gateway + 多 agent，专为贴身私人助理设计；Hermes 是它的同类/迁移目标。",
   },
   {
     want: "理解这些 harness 的设计演化与取舍",
     pick: "openclaw",
-    why: "OpenClaw 是 Hermes 前身，对照两代能看清「控制上下文增长」等关键取舍。",
+    why: "OpenClaw 与 Hermes 同源（有迁移关系），对照能看清「控制上下文增长」「缓存」等关键取舍。",
   },
 ];
